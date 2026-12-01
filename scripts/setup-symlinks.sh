@@ -33,6 +33,7 @@ LINKS=(
   "vscode/chatLanguageModels.json|Library/Application Support/Code/User/chatLanguageModels.json"
   "k9s/config.yaml|Library/Application Support/k9s/config.yaml"
   "k9s/skins/skin.yaml|Library/Application Support/k9s/skins/skin.yaml"
+  "mcp/mcp-sync.py|.local/bin/mcp-sync"
 )
 
 remove_legacy_link() {

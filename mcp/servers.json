@@ -1,0 +1,23 @@
+{
+  "servers": {
+    "engram": {
+      "command": "/opt/homebrew/bin/engram",
+      "args": [
+        "mcp",
+        "--tools=agent"
+      ]
+    },
+    "peekaboo": {
+      "pnpm": [
+        "@steipete/peekaboo",
+        "mcp"
+      ]
+    },
+    "linear": {
+      "url": "https://mcp.linear.app/mcp"
+    },
+    "chrome-devtools": {
+      "pnpm": "chrome-devtools-mcp@latest"
+    }
+  }
+}

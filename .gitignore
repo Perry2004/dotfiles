@@ -6,3 +6,4 @@ k9s/aliases.yaml
 k9s/clusters/
 k9s/k9s.log
 k9s/screen-dumps/
+mcp/servers.local.json

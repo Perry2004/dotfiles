@@ -46,6 +46,9 @@
 │   ├── config.yaml
 │   └── skins
 │       └── skin.yaml # Rose Pine k9s color theme.
+├── mcp
+│   ├── mcp-sync.py # Sync mcp/servers.json across harnesses.
+│   └── servers.json # Canonical MCP server definitions synced across harnesses.
 ├── scripts
 │   ├── archive
 │   │   ├── load-dotfiles.sh # Legacy copy/load script.
