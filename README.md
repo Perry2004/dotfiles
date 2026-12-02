@@ -49,6 +49,9 @@
 ├── mcp
 │   ├── mcp-sync.py # Sync mcp/servers.json across harnesses.
 │   └── servers.json # Canonical MCP server definitions synced across harnesses.
+├── skills
+│   ├── skills-sync.py # Sync dotfiles/skills across harnesses.
+│   └── skills.json # Canonical remote skill definitions and overrides.
 ├── scripts
 │   ├── archive
 │   │   ├── load-dotfiles.sh # Legacy copy/load script.

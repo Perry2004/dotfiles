@@ -504,7 +504,7 @@
   },
   "chat.agentSessions.showExternal": "last30Days",
   "chat.requestQueuing.defaultAction": "queue",
-  "workbench.iconTheme": "catppuccin-mocha",
+  "workbench.iconTheme": "catppuccin-latte",
   "chat.persistentProgressVerbosity": "compact",
   "chat.agent.sandbox.network.allowLocalNetwork": true,
   "chat.viewProgressBadge.enabled": true,

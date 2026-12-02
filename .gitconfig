@@ -40,3 +40,6 @@
 	smudge = git-lfs smudge -- %f
 	process = git-lfs filter-process
 	required = true
+[credential "https://github.students.cs.ubc.ca"]
+	helper = 
+	helper = !/opt/homebrew/bin/gh auth git-credential

@@ -34,6 +34,7 @@ LINKS=(
   "k9s/config.yaml|Library/Application Support/k9s/config.yaml"
   "k9s/skins/skin.yaml|Library/Application Support/k9s/skins/skin.yaml"
   "mcp/mcp-sync.py|.local/bin/mcp-sync"
+  "skills/skills-sync.py|.local/bin/skills-sync"
 )
 
 remove_legacy_link() {
