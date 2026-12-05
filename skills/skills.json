@@ -1,3 +1,7 @@
 {
-  "skills": {}
+  "skills": {
+    "find-skills": {
+      "source": "vercel-labs/skills"
+    }
+  }
 }
