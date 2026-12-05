@@ -2,6 +2,12 @@
   "skills": {
     "find-skills": {
       "source": "vercel-labs/skills"
+    },
+    "remotion-best-practices": {
+      "source": "remotion-dev/skills"
+    },
+    "remotion-create": {
+      "source": "remotion-dev/skills"
     }
   }
 }
