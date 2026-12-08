@@ -8,6 +8,12 @@
     },
     "remotion-create": {
       "source": "remotion-dev/skills"
+    },
+    "ffmpeg-skill": {
+      "source": "kajisho5/ffmpeg-skill"
+    },
+    "video-editing": {
+      "source": "affaan-m/ecc"
     }
   }
 }
