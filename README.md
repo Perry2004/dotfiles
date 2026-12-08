@@ -37,6 +37,8 @@
 ├── .yabairc # yabai layout and opacity settings.
 ├── .zshrc # zsh configuration with oh-my-zsh.
 ├── README.md
+├── agents
+│   └── AGENTS.md # Shared global custom instructions linked to Codex, Claude Code, and Antigravity.
 ├── ghostty-config # Ghostty terminal settings with tmux integration.
 ├── firefox
 │   └── userChrome.css # Firefox UI tweaks; hides extension-page labels.
