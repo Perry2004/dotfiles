@@ -18,6 +18,23 @@
     },
     "grep": {
       "url": "https://mcp.grep.app"
+    },
+    "apple-mail": {
+      "command": "/Users/perryzhu/.local/bin/uvx",
+      "args": [
+        "mcp-apple-mail",
+        "--read-only"
+      ]
+    },
+    "mcp-ical": {
+      "command": "/Users/perryzhu/.local/bin/uvx",
+      "args": [
+        "--with",
+        "mcp<2",
+        "--from",
+        "git+https://github.com/Omar-V2/mcp-ical",
+        "mcp-ical"
+      ]
     }
   }
 }
