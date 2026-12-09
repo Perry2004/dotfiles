@@ -16,9 +16,6 @@
     "linear": {
       "url": "https://mcp.linear.app/mcp"
     },
-    "chrome-devtools": {
-      "pnpm": "chrome-devtools-mcp@latest"
-    },
     "grep": {
       "url": "https://mcp.grep.app"
     }
