@@ -1,6 +1,6 @@
-yabai -m signal --add event=dock_did_restart action="sudo yabai --load-sa"
-sudo yabai --load-sa
+#!/usr/bin/env sh
 
+yabai -m signal --add event=dock_did_restart action="sudo yabai --load-sa"
 sudo yabai --load-sa
 
 yabai -m config layout bsp
@@ -11,3 +11,15 @@ yabai -m config normal_window_opacity 0.8
 yabai -m config window_opacity_duration 0.1
 
 yabai -m config auto_balance off
+
+# Window rules
+# Mail's main viewer reports AXDialog on macOS 26; yabai skips manage=on on non-AXStandardWindow
+# unless subrole= is explicitly matched in the rule.
+yabai -m rule --add app="^Mail$" subrole="^(AXStandardWindow|AXDialog)$" manage=on
+yabai -m rule --add app="^Mail$" title="^(Settings|Preferences|Activity|Connection Doctor|iCloud Mail Cleanup)$" manage=off
+
+# Let WeChat float (WeChat 4.x's AX window handling breaks BSP tiling)
+yabai -m rule --add app="^WeChat$" manage=off
+
+# Apply rules to existing windows on startup/restart
+yabai -m rule --apply
