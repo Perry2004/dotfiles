@@ -13,6 +13,15 @@
         "mcp"
       ]
     },
+    "playwright": {
+      "pnpm": [
+        "@playwright/mcp@latest",
+        "--extension",
+        "--background",
+        "--executable-path=/Applications/Vivaldi.app/Contents/MacOS/Vivaldi",
+        "--profile-dir-name=Default"
+      ]
+    },
     "linear": {
       "url": "https://mcp.linear.app/mcp"
     },
