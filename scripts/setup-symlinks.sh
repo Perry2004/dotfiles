@@ -26,7 +26,6 @@ LINKS=(
   ".config/gh/config.yml|.config/gh/config.yml"
   ".config/fastfetch/config.jsonc|.config/fastfetch/config.jsonc"
   "ghostty-config|.config/ghostty/config"
-  "iterm2/com.googlecode.iterm2.plist|Library/Application Support/iTerm2/com.googlecode.iterm2.plist"
   "vscode/settings.json|Library/Application Support/Code/User/settings.json"
   "vscode/keybindings.json|Library/Application Support/Code/User/keybindings.json"
   "vscode/mcp.json|Library/Application Support/Code/User/mcp.json"

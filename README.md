@@ -42,8 +42,6 @@
 ├── ghostty-config # Ghostty terminal settings with tmux integration.
 ├── firefox
 │   └── userChrome.css # Firefox UI tweaks; hides extension-page labels.
-├── iterm2
-│   └── com.googlecode.iterm2.plist # iTerm2 exported config backup.
 ├── k9s
 │   ├── config.yaml
 │   └── skins
