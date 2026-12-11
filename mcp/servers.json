@@ -35,7 +35,7 @@
         "--with",
         "mcp<2",
         "--from",
-        "git+https://github.com/Omar-V2/mcp-ical",
+        "git+https://github.com/Omar-V2/mcp-ical@6746f872e8c26ec4f404a2af7a5dc897603d541d",
         "mcp-ical"
       ]
     }
