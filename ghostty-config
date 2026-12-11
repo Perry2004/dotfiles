@@ -22,7 +22,7 @@ scrollback-limit = 50000
 confirm-close-surface = false
 quit-after-last-window-closed = false
 
-clipboard-read = allow
+clipboard-read = ask
 clipboard-write = allow
 clipboard-paste-protection = true
 

@@ -9,11 +9,6 @@ if [[ -d "$HOME/.cargo/bin" ]]; then
   export PATH
 fi
 
-# Prefer the native Go installation over Homebrew's.
-if [[ -d /usr/local/go/bin ]]; then
-  path=(/usr/local/go/bin ${path:#/usr/local/go/bin})
-  export PATH
-fi
 
 # User-local executables.
 path=("$HOME/.local/bin" ${path:#"$HOME/.local/bin"})

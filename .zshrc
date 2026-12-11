@@ -150,9 +150,6 @@ function gitclean() {
 }
 
 
-# iterm2 shell integration
-[[ -r "${HOME}/.iterm2_shell_integration.zsh" ]] && source "${HOME}/.iterm2_shell_integration.zsh"
-
 # mise runtime management
 eval "$(mise activate zsh)"
 
