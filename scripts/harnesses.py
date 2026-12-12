@@ -19,6 +19,7 @@ HARNESSES = {
     "codex": Harness(
         ("codex",), ".codex/packages/standalone/current/bin/codex", "Codex.app"
     ),
+    "pi": Harness(("pi",), ".pi/agent/bin/pi"),
     "claude": Harness(("claude",), ".claude/local/claude"),
     "antigravity": Harness(("agy", "antigravity"), app="Antigravity.app"),
 }
@@ -37,7 +38,10 @@ def is_installed(target: str, home: Path) -> bool:
         search = [
             p
             for p in search
-            if Path(p) not in (*SYSTEM_BINS, account_home / ".local/bin")
+            if Path(p) not in SYSTEM_BINS
+            and (
+                not Path(p).is_relative_to(account_home) or Path(p).is_relative_to(home)
+            )
         ]
     if any(shutil.which(cmd, path=os.pathsep.join(search)) for cmd in harness.commands):
         return True

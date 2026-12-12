@@ -40,8 +40,9 @@
 ├── agents
 │   ├── antigravity # Gateway and CLI preferences.
 │   ├── codex # Portable Codex settings.
+│   ├── pi # Pi settings and the llm-proxy extension.
 │   ├── harness-sync.py # Merge settings for installed harnesses.
-│   └── AGENTS.md # Shared global custom instructions linked to Codex, Claude Code, and Antigravity.
+│   └── AGENTS.md # Shared global custom instructions linked to installed harnesses.
 ├── ghostty-config # Ghostty terminal settings with tmux integration.
 ├── firefox
 │   └── userChrome.css # Firefox UI tweaks; hides extension-page labels.

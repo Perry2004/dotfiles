@@ -40,6 +40,8 @@ LINKS=(
 # Format: "harness|source_path_in_repo|destination_path"
 AGENT_LINKS=(
   "codex|agents/AGENTS.md|.codex/AGENTS.md"
+  "pi|agents/AGENTS.md|.pi/agent/AGENTS.md"
+  "pi|agents/pi/extensions/llm-proxy.ts|.pi/agent/extensions/llm-proxy.ts"
   "claude|agents/AGENTS.md|.claude/CLAUDE.md"
   "antigravity|agents/AGENTS.md|.gemini/AGENTS.md"
 )

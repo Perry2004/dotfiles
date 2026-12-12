@@ -1,0 +1,9 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "llm-proxy": {
+      "baseUrl": "https://llm.perryz.net/v1",
+      "api": "openai-responses"
+    }
+  }
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sync agent skills from dotfiles/skills/ to Codex, Claude Code, and Antigravity."""
+"""Sync agent skills from dotfiles/skills/ to installed harnesses."""
 
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ STATE_REL = Path(".local") / "state" / "skills-sync" / "managed.json"
 
 REMOTE_STORE = Path(".agents/skills")
 SKILL_DIRS = {
+    "pi": Path(".pi/agent/skills"),
     "codex": REMOTE_STORE,
     "claude": Path(".claude/skills"),
     "antigravity": Path(".gemini/config/skills"),

@@ -5,6 +5,11 @@
       "args": [
         "mcp",
         "--tools=agent"
+      ],
+      "targets": [
+        "codex",
+        "claude",
+        "antigravity"
       ]
     },
     "playwright": {

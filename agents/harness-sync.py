@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Merge portable settings into installed Codex and Antigravity configurations."""
+"""Merge portable settings into installed harness configurations."""
 
 from __future__ import annotations
 
@@ -23,6 +23,11 @@ sys.path.insert(0, str(AGENTS.parent / "mcp"))
 mcp = import_module("mcp-sync")
 
 CONFIGS = {
+    "pi": {
+        "settings.json": ".pi/agent/settings.json",
+        "models.json": ".pi/agent/models.json",
+        "auth.json": ".pi/agent/auth.json",
+    },
     "codex": {"config.toml": ".codex/config.toml"},
     "antigravity": {
         "config.json": ".gemini/config/config.json",
@@ -30,6 +35,7 @@ CONFIGS = {
     },
 }
 SECRET_PATHS = {
+    "pi": ("auth.json", ("llm-proxy", "key")),
     "codex": (
         "config.toml",
         ("model_providers", "perryz", "experimental_bearer_token"),
@@ -64,6 +70,8 @@ def load_overlay(path: Path, target: str, local: Settings) -> Settings:
         value = value[key]
     if not isinstance(value, str) or not value.strip():
         raise SystemExit(f"Error: expected a non-empty {target} credential in {path}.")
+    if target == "pi":
+        return {"llm-proxy": {"type": "api_key", "key": value}}
     return local[target]
 
 
@@ -187,14 +195,18 @@ def render_codex(
     return result
 
 
-def plan(template: Path, path: Path, overlay: Settings) -> tuple[str, str]:
+def plan(template: Path | None, path: Path, overlay: Settings) -> tuple[str, str]:
     if path.is_symlink():
         raise SystemExit(f"Error: refusing to replace symlink at {path}.")
-    managed = merge(parse(template, template.read_text(encoding="utf-8")), overlay)
+    managed = (
+        merge(parse(template, template.read_text(encoding="utf-8")), overlay)
+        if template
+        else overlay
+    )
     exists = path.exists()
     original = path.read_text(encoding="utf-8") if exists else ""
     live = parse(path, original) if original.strip() else {}
-    expected = merge(live, managed)
+    expected = merge(live, managed) if template else {**live, **managed}
     updated = original
     if path.suffix == ".toml":
         expected.pop("desktop", None)
@@ -226,7 +238,14 @@ def run(args: argparse.Namespace) -> int:
         for name, rel in CONFIGS[target].items():
             path = args.home / rel
             override = overlay if name == SECRET_PATHS[target][0] else {}
-            state, content = plan(args.config / target / name, path, override)
+            template = args.config / target / name
+            if name == "auth.json":
+                # Credentials have no tracked template. Leave Pi-owned auth alone
+                # unless the owner explicitly supplies this provider's key.
+                if not override:
+                    continue
+                template = None
+            state, content = plan(template, path, override)
             plans.append((target, path, state, content))
 
     drift = any(state != "synced" for _, _, state, _ in plans)

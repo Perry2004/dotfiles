@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sync MCP server configs from dotfiles/mcp/servers.json to Codex, Claude Code, and Antigravity."""
+"""Sync MCP server configs from dotfiles/mcp/servers.json to installed harnesses."""
 
 from __future__ import annotations
 
@@ -27,7 +27,9 @@ DEFAULT_CONFIG = REPO_DIR / "mcp" / "servers.json"
 DEFAULT_LOCAL = REPO_DIR / "mcp" / "servers.local.json"
 STATE_REL = Path(".local") / "state" / "mcp-sync" / "managed.json"
 
+PI_SCHEMA = "https://pi.dev/schemas/mcp.schema.json"
 CONFIG_PATHS = {
+    "pi": Path(".pi/agent/mcp.json"),
     "codex": Path(".codex/config.toml"),
     "claude": Path(".claude.json"),
     "antigravity": Path(".gemini/config/mcp_config.json"),
@@ -185,7 +187,7 @@ def format_entry(target: str, norm: dict[str, Any]) -> dict[str, Any]:
             if norm["headers"]:
                 out["http_headers"] = dict(norm["headers"])
             return out
-        if target == "claude":
+        if target in ("claude", "pi"):
             out = {"type": "http", "url": norm["url"]}
             if norm["headers"]:
                 out["headers"] = dict(norm["headers"])
@@ -195,7 +197,7 @@ def format_entry(target: str, norm: dict[str, Any]) -> dict[str, Any]:
             out["headers"] = dict(norm["headers"])
         return out
 
-    if target == "claude":
+    if target in ("claude", "pi"):
         return {
             "type": "stdio",
             "command": norm["command"],
@@ -384,8 +386,23 @@ def render_codex_toml(
     return result
 
 
+def preserve_pi_overrides(
+    desired: dict[str, dict[str, Any]], live: dict[str, Any]
+) -> None:
+    for name, entry in desired.items():
+        server = live.get(name)
+        if isinstance(server, dict):
+            for field in ("enabled", "exposure", "toolExposure"):
+                if field in server:
+                    entry[field] = server[field]
+
+
 def render_json_target(
-    existing: str, desired: dict[str, dict[str, Any]], prev_managed: set[str]
+    existing: str,
+    desired: dict[str, dict[str, Any]],
+    prev_managed: set[str],
+    *,
+    pi: bool = False,
 ) -> str:
     data = json.loads(existing) if existing.strip() else {}
     if not isinstance(data, dict):
@@ -398,7 +415,9 @@ def render_json_target(
     for name in prev_managed - set(desired):
         updated.pop(name, None)
     updated.update(desired)
-    if updated == current and "mcpServers" in data:
+    if pi and data.get("$schema") != PI_SCHEMA:
+        data["$schema"] = PI_SCHEMA
+    elif updated == current and "mcpServers" in data:
         return existing
 
     data["mcpServers"] = updated
@@ -501,17 +520,21 @@ def cmd_sync(
         prev = set(managed_raw.get(target, []))
         want = desired[target]
         live = read_live(target, path)
+        if target == "pi":
+            preserve_pi_overrides(want, live)
 
         updated = (
             render_codex_toml(existing, want, prev)
             if target == "codex"
-            else render_json_target(existing, want, prev)
+            else render_json_target(existing, want, prev, pi=target == "pi")
         )
         new_managed[target] = sorted(want)
 
-        has_secrets = any(
-            n in local_names or entry_has_secrets(e) for n, e in want.items()
-        ) or any(entry_has_secrets(e) for n, e in live.items() if n not in prev)
+        has_secrets = (
+            target == "pi"
+            or any(n in local_names or entry_has_secrets(e) for n, e in want.items())
+            or any(entry_has_secrets(e) for n, e in live.items() if n not in prev)
+        )
         actions = summarize_actions(live, want, prev)
 
         if updated == existing:
@@ -549,6 +572,9 @@ def cmd_status(config: Path, local: Path | None, state: Path, home: Path) -> int
     }
     live = {t: read_live(t, path) for t, path in paths.items()}
 
+    if "pi" in live:
+        preserve_pi_overrides(desired["pi"], live["pi"])
+
     names = list(raw_servers) + [
         n for t in paths for n in live[t] if n not in raw_servers
     ]
@@ -559,6 +585,14 @@ def cmd_status(config: Path, local: Path | None, state: Path, home: Path) -> int
     print("-" * len(header))
 
     drifted = False
+    if "pi" in paths and paths["pi"].exists():
+        path = paths["pi"]
+        if (
+            load_json(path, {}).get("$schema") != PI_SCHEMA
+            or stat.S_IMODE(path.stat().st_mode) != 0o600
+        ):
+            print(f"DRIFT: {path} requires the Pi MCP schema and mode 0600.")
+            drifted = True
     for name in names:
         cells = []
         for t in paths:

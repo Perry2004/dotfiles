@@ -1,0 +1,22 @@
+{
+  "$schema": "https://pi.dev/schemas/settings.schema.json",
+  "defaultProvider": "llm-proxy",
+  "defaultModel": "gpt-6.3-astra",
+  "defaultThinkingLevel": "high",
+  "defaultTools": ["+codemode"],
+  "codemode": {
+    "mode": "on",
+    "inlineBudget": 0
+  },
+  "cacheWarming": "off",
+  "enableAnalytics": false,
+  "retry": {
+    "provider": {
+      "maxRetries": 0
+    }
+  },
+  "packages": [
+    "npm:gentle-engram@0.8.0"
+  ],
+  "enableSkillCommands": true
+}
