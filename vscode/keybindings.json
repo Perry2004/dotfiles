@@ -627,11 +627,6 @@
     "when": "editorTextFocus && vim.active && !inDebugRepl && vim.mode != 'Insert'",
   },
   {
-    "key": "alt+cmd+k",
-    "command": "-claude-code.insertAtMentioned",
-    "when": "editorTextFocus",
-  },
-  {
     "key": "cmd+r",
     "command": "-jupyter.refreshDataViewer",
     "when": "isWorkspaceTrusted && jupyter.dataViewerActive",
