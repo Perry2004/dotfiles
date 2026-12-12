@@ -1,2 +1,3 @@
 - When opening browser tabs, use Vivaldi in a new window unless the tab is already open.
 - When logins are needed, use the Bitwarden extension in Vivaldi.
+- You may use either Orca Computer Use or the connected Playwright MCP, as you see fit.
