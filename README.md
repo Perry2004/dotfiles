@@ -38,6 +38,9 @@
 ├── .zshrc # zsh configuration with oh-my-zsh.
 ├── README.md
 ├── agents
+│   ├── antigravity # Gateway and CLI preferences.
+│   ├── codex # Portable Codex settings.
+│   ├── harness-sync.py # Merge settings for installed harnesses.
 │   └── AGENTS.md # Shared global custom instructions linked to Codex, Claude Code, and Antigravity.
 ├── ghostty-config # Ghostty terminal settings with tmux integration.
 ├── firefox

@@ -41,7 +41,11 @@ def target_paths(home: Path) -> dict[str, Path]:
 def resolve_pnpm() -> str:
     pnpm_home = os.environ.get("PNPM_HOME")
     candidates = [
-        *([] if not pnpm_home else [Path(pnpm_home) / "bin" / "pnpm", Path(pnpm_home) / "pnpm"]),
+        *(
+            []
+            if not pnpm_home
+            else [Path(pnpm_home) / "bin" / "pnpm", Path(pnpm_home) / "pnpm"]
+        ),
         Path.home() / "Library" / "pnpm" / "bin" / "pnpm",
         Path.home() / "Library" / "pnpm" / "pnpm",
     ]
@@ -68,13 +72,17 @@ def load_servers(
     def read_map(path: Path) -> dict[str, Any]:
         data = load_json(path)
         if not isinstance(data, dict) or not isinstance(data.get("servers"), dict):
-            raise SystemExit(f"Error: {path} must contain a top-level 'servers' object.")
+            raise SystemExit(
+                f"Error: {path} must contain a top-level 'servers' object."
+            )
         return data["servers"]
 
     merged: dict[str, dict[str, Any]] = {}
     for name, spec in read_map(config_path).items():
         if not isinstance(spec, dict):
-            raise SystemExit(f"Error: server '{name}' in {config_path} must be an object.")
+            raise SystemExit(
+                f"Error: server '{name}' in {config_path} must be an object."
+            )
         merged[name] = dict(spec)
 
     local_names: set[str] = set()
@@ -86,14 +94,18 @@ def load_servers(
                 merged[name] = {**merged.get(name, {}), **spec}
                 local_names.add(name)
             else:
-                raise SystemExit(f"Error: server '{name}' in {local_path} must be an object or null.")
+                raise SystemExit(
+                    f"Error: server '{name}' in {local_path} must be an object or null."
+                )
 
     # Filter before build_desired resolves pnpm, including for local overrides.
     active = {}
     for name, spec in merged.items():
         targets = spec.get("targets", list(TARGETS))
         if not isinstance(targets, list) or not all(t in TARGETS for t in targets):
-            raise SystemExit(f"Error: server '{name}' field 'targets' must be a subset of {list(TARGETS)}.")
+            raise SystemExit(
+                f"Error: server '{name}' field 'targets' must be a subset of {list(TARGETS)}."
+            )
         selected = [t for t in paths if t in targets]
         if selected:
             active[name] = {**spec, "targets": selected}
@@ -108,12 +120,16 @@ def normalize(name: str, spec: dict[str, Any], pnpm_bin: str | None) -> dict[str
 
     kinds = [k for k in ("url", "pnpm", "command") if k in spec]
     if len(kinds) != 1:
-        raise SystemExit(f"Error: server '{name}' must define exactly one of 'url', 'pnpm', or 'command'.")
+        raise SystemExit(
+            f"Error: server '{name}' must define exactly one of 'url', 'pnpm', or 'command'."
+        )
 
     if kinds[0] == "url":
         url, headers = spec["url"], spec.get("headers", {})
         if not isinstance(url, str) or not url.strip():
-            raise SystemExit(f"Error: server '{name}' 'url' must be a non-empty string.")
+            raise SystemExit(
+                f"Error: server '{name}' 'url' must be a non-empty string."
+            )
         if not isinstance(headers, dict):
             raise SystemExit(f"Error: server '{name}' 'headers' must be an object.")
         return {
@@ -126,7 +142,9 @@ def normalize(name: str, spec: dict[str, Any], pnpm_bin: str | None) -> dict[str
 
     extra_args = spec.get("args", [])
     env = spec.get("env", {})
-    if not isinstance(extra_args, list) or not all(isinstance(x, str) for x in extra_args):
+    if not isinstance(extra_args, list) or not all(
+        isinstance(x, str) for x in extra_args
+    ):
         raise SystemExit(f"Error: server '{name}' 'args' must be a list of strings.")
     if not isinstance(env, dict):
         raise SystemExit(f"Error: server '{name}' 'env' must be an object.")
@@ -134,13 +152,21 @@ def normalize(name: str, spec: dict[str, Any], pnpm_bin: str | None) -> dict[str
     if kinds[0] == "pnpm":
         raw = spec["pnpm"]
         pnpm_args = [raw] if isinstance(raw, str) else raw
-        if not isinstance(pnpm_args, list) or not pnpm_args or not all(isinstance(x, str) for x in pnpm_args):
-            raise SystemExit(f"Error: server '{name}' 'pnpm' must be a string or non-empty string list.")
+        if (
+            not isinstance(pnpm_args, list)
+            or not pnpm_args
+            or not all(isinstance(x, str) for x in pnpm_args)
+        ):
+            raise SystemExit(
+                f"Error: server '{name}' 'pnpm' must be a string or non-empty string list."
+            )
         command, args = pnpm_bin or resolve_pnpm(), ["dlx", *pnpm_args, *extra_args]
     else:
         command, args = spec["command"], list(extra_args)
         if not isinstance(command, str) or not command.strip():
-            raise SystemExit(f"Error: server '{name}' 'command' must be a non-empty string.")
+            raise SystemExit(
+                f"Error: server '{name}' 'command' must be a non-empty string."
+            )
 
     return {
         "kind": "stdio",
@@ -170,7 +196,12 @@ def format_entry(target: str, norm: dict[str, Any]) -> dict[str, Any]:
         return out
 
     if target == "claude":
-        return {"type": "stdio", "command": norm["command"], "args": list(norm["args"]), "env": dict(norm["env"])}
+        return {
+            "type": "stdio",
+            "command": norm["command"],
+            "args": list(norm["args"]),
+            "env": dict(norm["env"]),
+        }
     out = (
         {"command": norm["command"], "args": list(norm["args"])}
         if target == "codex"
@@ -181,8 +212,12 @@ def format_entry(target: str, norm: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def build_desired(raw_servers: dict[str, dict[str, Any]]) -> dict[str, dict[str, dict[str, Any]]]:
-    pnpm_bin = resolve_pnpm() if any("pnpm" in s for s in raw_servers.values()) else None
+def build_desired(
+    raw_servers: dict[str, dict[str, Any]],
+) -> dict[str, dict[str, dict[str, Any]]]:
+    pnpm_bin = (
+        resolve_pnpm() if any("pnpm" in s for s in raw_servers.values()) else None
+    )
     desired: dict[str, dict[str, dict[str, Any]]] = {t: {} for t in TARGETS}
     for name, spec in raw_servers.items():
         norm = normalize(name, spec, pnpm_bin)
@@ -193,7 +228,9 @@ def build_desired(raw_servers: dict[str, dict[str, Any]]) -> dict[str, dict[str,
 
 
 def entry_has_secrets(entry: Any) -> bool:
-    return isinstance(entry, dict) and any(bool(entry.get(k)) for k in ("env", "headers", "http_headers"))
+    return isinstance(entry, dict) and any(
+        bool(entry.get(k)) for k in ("env", "headers", "http_headers")
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -272,14 +309,20 @@ def parse_toml_sections(text: str) -> list[tuple[list[str] | None, list[str]]]:
         cur_lines.append(line)
         for delim in ('"""', "'''"):
             if line.count(delim) % 2 == 1:
-                multiline = None if multiline == delim else (delim if multiline is None else multiline)
+                multiline = (
+                    None
+                    if multiline == delim
+                    else (delim if multiline is None else multiline)
+                )
 
     if cur_lines or cur_keys is not None:
         sections.append((cur_keys, cur_lines))
     return sections
 
 
-def render_codex_toml(existing: str, desired: dict[str, dict[str, Any]], prev_managed: set[str]) -> str:
+def render_codex_toml(
+    existing: str, desired: dict[str, dict[str, Any]], prev_managed: set[str]
+) -> str:
     orig_doc = tomllib.loads(existing) if existing.strip() else {}
     orig_mcps = orig_doc.get("mcp_servers", {})
     expected_mcps = dict(orig_mcps)
@@ -307,7 +350,9 @@ def render_codex_toml(existing: str, desired: dict[str, dict[str, Any]], prev_ma
     if insert_at is None:
         insert_at = len(kept)
 
-    new_blocks = [(["mcp_servers", n], [render_codex_block(n, e)]) for n, e in desired.items()]
+    new_blocks = [
+        (["mcp_servers", n], [render_codex_block(n, e)]) for n, e in desired.items()
+    ]
     final_sections = kept[:insert_at] + new_blocks + kept[insert_at:]
 
     parts: list[str] = []
@@ -333,11 +378,15 @@ def render_codex_toml(existing: str, desired: dict[str, dict[str, Any]], prev_ma
     if not expected_mcps and parsed_doc.get("mcp_servers") == {}:
         parsed_doc.pop("mcp_servers", None)
     if parsed_doc != expected_doc:
-        raise RuntimeError("TOML validation failed: rendered Codex config differs outside managed mcp_servers.")
+        raise RuntimeError(
+            "TOML validation failed: rendered Codex config differs outside managed mcp_servers."
+        )
     return result
 
 
-def render_json_target(existing: str, desired: dict[str, dict[str, Any]], prev_managed: set[str]) -> str:
+def render_json_target(
+    existing: str, desired: dict[str, dict[str, Any]], prev_managed: set[str]
+) -> str:
     data = json.loads(existing) if existing.strip() else {}
     if not isinstance(data, dict):
         raise TypeError("Target JSON root must be an object.")
@@ -366,8 +415,14 @@ def render_json_target(existing: str, desired: dict[str, dict[str, Any]], prev_m
 
 def atomic_write(path: Path, content: str, mode: int | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    target_mode = mode if mode is not None else (stat.S_IMODE(path.stat().st_mode) if path.exists() else None)
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    target_mode = (
+        mode
+        if mode is not None
+        else (stat.S_IMODE(path.stat().st_mode) if path.exists() else None)
+    )
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
+    )
     tmp_path = Path(tmp_name)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
@@ -398,7 +453,9 @@ def read_live(target: str, path: Path) -> dict[str, Any]:
     return parsed.get(key, {}) if isinstance(parsed, dict) else {}
 
 
-def summarize_actions(live: dict[str, Any], desired: dict[str, dict[str, Any]], prev_managed: set[str]) -> list[str]:
+def summarize_actions(
+    live: dict[str, Any], desired: dict[str, dict[str, Any]], prev_managed: set[str]
+) -> list[str]:
     actions = [f"- {n}" for n in sorted(prev_managed - set(desired)) if n in live]
     for name, entry in desired.items():
         if name not in live:
@@ -408,15 +465,25 @@ def summarize_actions(live: dict[str, Any], desired: dict[str, dict[str, Any]], 
     return actions
 
 
-def cmd_sync(config: Path, local: Path | None, state: Path, home: Path, dry_run: bool) -> int:
+def cmd_sync(
+    config: Path, local: Path | None, state: Path, home: Path, dry_run: bool
+) -> int:
     active_paths = target_paths(home)
-    raw_servers, local_names = load_servers(config, local, active_paths) if active_paths else ({}, set())
+    raw_servers, local_names = (
+        load_servers(config, local, active_paths) if active_paths else ({}, set())
+    )
     desired = build_desired(raw_servers)
     managed_raw = load_json(state, {})
     if not isinstance(managed_raw, dict):
         managed_raw = {}
 
-    if active_paths and not dry_run and local and local.exists() and enforce_0600(local):
+    if (
+        active_paths
+        and not dry_run
+        and local
+        and local.exists()
+        and enforce_0600(local)
+    ):
         print(f"[chmod]   local       {local} (0600)")
 
     any_changed = False
@@ -424,7 +491,9 @@ def cmd_sync(config: Path, local: Path | None, state: Path, home: Path, dry_run:
     new_managed = {
         t: managed_raw[t]
         for t in TARGETS
-        if t not in active_paths and t in managed_raw and (home / CONFIG_PATHS[t]).is_file()
+        if t not in active_paths
+        and t in managed_raw
+        and (home / CONFIG_PATHS[t]).is_file()
     }
 
     for target, path in active_paths.items():
@@ -440,9 +509,9 @@ def cmd_sync(config: Path, local: Path | None, state: Path, home: Path, dry_run:
         )
         new_managed[target] = sorted(want)
 
-        has_secrets = any(n in local_names or entry_has_secrets(e) for n, e in want.items()) or any(
-            entry_has_secrets(e) for n, e in live.items() if n not in prev
-        )
+        has_secrets = any(
+            n in local_names or entry_has_secrets(e) for n, e in want.items()
+        ) or any(entry_has_secrets(e) for n, e in live.items() if n not in prev)
         actions = summarize_actions(live, want, prev)
 
         if updated == existing:
@@ -474,10 +543,15 @@ def cmd_status(config: Path, local: Path | None, state: Path, home: Path) -> int
     raw_servers, _ = load_servers(config, local, paths)
     desired = build_desired(raw_servers)
     managed_raw = load_json(state, {})
-    managed = {t: set(managed_raw.get(t, [])) if isinstance(managed_raw, dict) else set() for t in paths}
+    managed = {
+        t: set(managed_raw.get(t, [])) if isinstance(managed_raw, dict) else set()
+        for t in paths
+    }
     live = {t: read_live(t, path) for t, path in paths.items()}
 
-    names = list(raw_servers) + [n for t in paths for n in live[t] if n not in raw_servers]
+    names = list(raw_servers) + [
+        n for t in paths for n in live[t] if n not in raw_servers
+    ]
     names = list(dict.fromkeys(names))
     w = max([len("SERVER"), *(len(n) for n in names)]) + 2
     header = f"{'SERVER':<{w}} " + " ".join(f"{t.upper():<14}" for t in paths)
@@ -490,7 +564,11 @@ def cmd_status(config: Path, local: Path | None, state: Path, home: Path) -> int
         for t in paths:
             want, actual = desired[t].get(name), live[t].get(name)
             if want is not None:
-                state_str = "synced" if actual == want else ("MISSING" if actual is None else "DRIFT")
+                state_str = (
+                    "synced"
+                    if actual == want
+                    else ("MISSING" if actual is None else "DRIFT")
+                )
             elif actual is None:
                 state_str = "-"
             else:
@@ -499,14 +577,25 @@ def cmd_status(config: Path, local: Path | None, state: Path, home: Path) -> int
             cells.append(state_str)
         print(f"{name:<{w}} " + " ".join(f"{cell:<14}" for cell in cells))
 
-    print("\nOut of sync. Run `mcp-sync --dry-run` to preview or `mcp-sync` to apply." if drifted else "\nAll managed MCP servers are in sync.")
+    print(
+        "\nOut of sync. Run `mcp-sync --dry-run` to preview or `mcp-sync` to apply."
+        if drifted
+        else "\nAll managed MCP servers are in sync."
+    )
     return 1 if drifted else 0
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="mcp-sync", description=__doc__)
-    parser.add_argument("command", nargs="?", choices=("sync", "status"), default="sync")
-    parser.add_argument("-n", "--dry-run", action="store_true", help="Preview changes without modifying files")
+    parser.add_argument(
+        "command", nargs="?", choices=("sync", "status"), default="sync"
+    )
+    parser.add_argument(
+        "-n",
+        "--dry-run",
+        action="store_true",
+        help="Preview changes without modifying files",
+    )
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--local-config", type=Path, default=DEFAULT_LOCAL)
     parser.add_argument("--state", type=Path, default=None)

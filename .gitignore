@@ -7,5 +7,6 @@ k9s/aliases.yaml
 k9s/clusters/
 k9s/k9s.log
 k9s/screen-dumps/
+agents/secrets.local.json
 mcp/servers.local.json
 skills/skills.local.json

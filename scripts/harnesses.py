@@ -16,7 +16,9 @@ class Harness(NamedTuple):
 
 
 HARNESSES = {
-    "codex": Harness(("codex",), ".codex/packages/standalone/current/bin/codex", "Codex.app"),
+    "codex": Harness(
+        ("codex",), ".codex/packages/standalone/current/bin/codex", "Codex.app"
+    ),
     "claude": Harness(("claude",), ".claude/local/claude"),
     "antigravity": Harness(("agy", "antigravity"), app="Antigravity.app"),
 }
@@ -32,7 +34,11 @@ def is_installed(target: str, home: Path) -> bool:
     real_home = home == Path.home() == account_home
     search = os.get_exec_path()
     if not real_home:
-        search = [p for p in search if Path(p) not in (*SYSTEM_BINS, account_home / ".local/bin")]
+        search = [
+            p
+            for p in search
+            if Path(p) not in (*SYSTEM_BINS, account_home / ".local/bin")
+        ]
     if any(shutil.which(cmd, path=os.pathsep.join(search)) for cmd in harness.commands):
         return True
 

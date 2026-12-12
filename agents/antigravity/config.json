@@ -1,0 +1,33 @@
+{
+  "gateway": {
+    "enabled": true,
+    "url": "https://llm.perryz.net/antigravity",
+    "wireProtocol": "genai"
+  },
+  "models": {
+    "defaultModelId": "gemini-4-neon-high"
+  },
+  "plugins": {
+    "engram-hooks": {
+      "enabled": true
+    },
+    "swarm": {
+      "enabled": true
+    }
+  },
+  "userSettings": {
+    "autoExecutionPolicy": "CASCADE_COMMANDS_AUTO_EXECUTION_AUTO",
+    "browserJsExecutionPolicy": "BROWSER_JS_EXECUTION_POLICY_TURBO",
+    "customThemeSeedsDark": {
+      "background": "#1A1B26",
+      "foregroundOverride": "#A9B1D6",
+      "primary": "#7AA2F7"
+    },
+    "enableSoundsForSpecialEvents": true,
+    "enableTerminalSandbox": true,
+    "nonWorkspaceFileAccessPolicy": "AGENT_SETTING_POLICY_ASK",
+    "permissionPreset": "AGENT_PERMISSION_PRESET_AUTO",
+    "themeMode": "THEME_MODE_INHERIT",
+    "voiceName": "Fola"
+  }
+}
