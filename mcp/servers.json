@@ -24,9 +24,6 @@
     "linear": {
       "url": "https://mcp.linear.app/mcp"
     },
-    "grep": {
-      "url": "https://mcp.grep.app"
-    },
     "apple-mail": {
       "command": "/Users/perryzhu/.local/bin/uvx",
       "args": [
