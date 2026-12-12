@@ -10,11 +10,6 @@
   },
   "cacheWarming": "off",
   "enableAnalytics": false,
-  "retry": {
-    "provider": {
-      "maxRetries": 0
-    }
-  },
   "packages": [
     "npm:gentle-engram@0.8.0"
   ],
