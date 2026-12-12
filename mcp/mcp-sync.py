@@ -9,29 +9,33 @@ import os
 import re
 import shutil
 import stat
+import sys
 import tempfile
 import tomllib
 from pathlib import Path
 from typing import Any
 
-TARGETS = ("codex", "claude", "antigravity")
+REPO_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_DIR / "scripts"))
+from harnesses import TARGETS, is_installed
+
 BARE_KEY_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 TABLE_RE = re.compile(r"^\s*\[([^\[\]]+)\]\s*(?:#.*)?$")
 ARRAY_TABLE_RE = re.compile(r"^\s*\[\[[^\[\]]+\]\]\s*(?:#.*)?$")
 
-REPO_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG = REPO_DIR / "mcp" / "servers.json"
 DEFAULT_LOCAL = REPO_DIR / "mcp" / "servers.local.json"
 STATE_REL = Path(".local") / "state" / "mcp-sync" / "managed.json"
 
+CONFIG_PATHS = {
+    "codex": Path(".codex/config.toml"),
+    "claude": Path(".claude.json"),
+    "antigravity": Path(".gemini/config/mcp_config.json"),
+}
 
-def target_paths(home: Path | None = None) -> dict[str, Path]:
-    base = home or Path.home()
-    return {
-        "codex": base / ".codex" / "config.toml",
-        "claude": base / ".claude.json",
-        "antigravity": base / ".gemini" / "config" / "mcp_config.json",
-    }
+
+def target_paths(home: Path) -> dict[str, Path]:
+    return {t: home / CONFIG_PATHS[t] for t in TARGETS if is_installed(t, home)}
 
 
 def resolve_pnpm() -> str:
@@ -58,7 +62,9 @@ def load_json(path: Path, default: Any = None) -> Any:
         raise SystemExit(f"Error: invalid JSON in {path}: {exc}") from exc
 
 
-def load_servers(config_path: Path, local_path: Path | None) -> tuple[dict[str, dict[str, Any]], set[str]]:
+def load_servers(
+    config_path: Path, local_path: Path | None, paths: dict[str, Path]
+) -> tuple[dict[str, dict[str, Any]], set[str]]:
     def read_map(path: Path) -> dict[str, Any]:
         data = load_json(path)
         if not isinstance(data, dict) or not isinstance(data.get("servers"), dict):
@@ -82,7 +88,16 @@ def load_servers(config_path: Path, local_path: Path | None) -> tuple[dict[str, 
             else:
                 raise SystemExit(f"Error: server '{name}' in {local_path} must be an object or null.")
 
-    return merged, local_names
+    # Filter before build_desired resolves pnpm, including for local overrides.
+    active = {}
+    for name, spec in merged.items():
+        targets = spec.get("targets", list(TARGETS))
+        if not isinstance(targets, list) or not all(t in TARGETS for t in targets):
+            raise SystemExit(f"Error: server '{name}' field 'targets' must be a subset of {list(TARGETS)}.")
+        selected = [t for t in paths if t in targets]
+        if selected:
+            active[name] = {**spec, "targets": selected}
+    return active, local_names
 
 
 def normalize(name: str, spec: dict[str, Any], pnpm_bin: str | None) -> dict[str, Any]:
@@ -90,8 +105,6 @@ def normalize(name: str, spec: dict[str, Any], pnpm_bin: str | None) -> dict[str
     targets = spec.get("targets", list(TARGETS))
     if not isinstance(enabled, bool):
         raise SystemExit(f"Error: server '{name}' field 'enabled' must be boolean.")
-    if not isinstance(targets, list) or not all(t in TARGETS for t in targets):
-        raise SystemExit(f"Error: server '{name}' field 'targets' must be a subset of {list(TARGETS)}.")
 
     kinds = [k for k in ("url", "pnpm", "command") if k in spec]
     if len(kinds) != 1:
@@ -395,22 +408,28 @@ def summarize_actions(live: dict[str, Any], desired: dict[str, dict[str, Any]], 
     return actions
 
 
-def cmd_sync(config: Path, local: Path | None, state: Path, paths: dict[str, Path], dry_run: bool) -> int:
-    raw_servers, local_names = load_servers(config, local)
+def cmd_sync(config: Path, local: Path | None, state: Path, home: Path, dry_run: bool) -> int:
+    active_paths = target_paths(home)
+    raw_servers, local_names = load_servers(config, local, active_paths) if active_paths else ({}, set())
     desired = build_desired(raw_servers)
     managed_raw = load_json(state, {})
-    managed = {t: set(managed_raw.get(t, [])) for t in TARGETS} if isinstance(managed_raw, dict) else {t: set() for t in TARGETS}
+    if not isinstance(managed_raw, dict):
+        managed_raw = {}
 
-    if not dry_run and local and local.exists() and enforce_0600(local):
+    if active_paths and not dry_run and local and local.exists() and enforce_0600(local):
         print(f"[chmod]   local       {local} (0600)")
 
     any_changed = False
-    new_managed: dict[str, list[str]] = {}
+    # Keep ownership only while an inactive harness still has its config.
+    new_managed = {
+        t: managed_raw[t]
+        for t in TARGETS
+        if t not in active_paths and t in managed_raw and (home / CONFIG_PATHS[t]).is_file()
+    }
 
-    for target in TARGETS:
-        path = paths[target]
+    for target, path in active_paths.items():
         existing = path.read_text(encoding="utf-8") if path.exists() else ""
-        prev = managed[target]
+        prev = set(managed_raw.get(target, []))
         want = desired[target]
         live = read_live(target, path)
 
@@ -441,31 +460,34 @@ def cmd_sync(config: Path, local: Path | None, state: Path, paths: dict[str, Pat
             atomic_write(path, updated, mode=0o600 if has_secrets else None)
             print(f"[updated] {target:11s} {path} ({summary})")
 
-    if not dry_run:
+    if not dry_run and new_managed != managed_raw:
         atomic_write(state, json.dumps(new_managed, indent=2) + "\n")
-    elif any_changed:
+    elif dry_run and any_changed:
         print("\nDry run only — no files were modified. Run `mcp-sync` to apply.")
     return 0
 
 
-def cmd_status(config: Path, local: Path | None, state: Path, paths: dict[str, Path]) -> int:
-    raw_servers, _ = load_servers(config, local)
+def cmd_status(config: Path, local: Path | None, state: Path, home: Path) -> int:
+    paths = target_paths(home)
+    if not paths:
+        return 0
+    raw_servers, _ = load_servers(config, local, paths)
     desired = build_desired(raw_servers)
     managed_raw = load_json(state, {})
-    managed = {t: set(managed_raw.get(t, [])) for t in TARGETS} if isinstance(managed_raw, dict) else {t: set() for t in TARGETS}
-    live = {t: read_live(t, paths[t]) for t in TARGETS}
+    managed = {t: set(managed_raw.get(t, [])) if isinstance(managed_raw, dict) else set() for t in paths}
+    live = {t: read_live(t, path) for t, path in paths.items()}
 
-    names = list(raw_servers) + [n for t in TARGETS for n in live[t] if n not in raw_servers]
+    names = list(raw_servers) + [n for t in paths for n in live[t] if n not in raw_servers]
     names = list(dict.fromkeys(names))
     w = max([len("SERVER"), *(len(n) for n in names)]) + 2
-    header = f"{'SERVER':<{w}} {'CODEX':<14} {'CLAUDE':<14} {'ANTIGRAVITY':<14}"
+    header = f"{'SERVER':<{w}} " + " ".join(f"{t.upper():<14}" for t in paths)
     print(header)
     print("-" * len(header))
 
     drifted = False
     for name in names:
         cells = []
-        for t in TARGETS:
+        for t in paths:
             want, actual = desired[t].get(name), live[t].get(name)
             if want is not None:
                 state_str = "synced" if actual == want else ("MISSING" if actual is None else "DRIFT")
@@ -475,7 +497,7 @@ def cmd_status(config: Path, local: Path | None, state: Path, paths: dict[str, P
                 state_str = "STALE" if name in managed[t] else "unmanaged"
             drifted = drifted or state_str in ("MISSING", "DRIFT", "STALE")
             cells.append(state_str)
-        print(f"{name:<{w}} {cells[0]:<14} {cells[1]:<14} {cells[2]:<14}")
+        print(f"{name:<{w}} " + " ".join(f"{cell:<14}" for cell in cells))
 
     print("\nOut of sync. Run `mcp-sync --dry-run` to preview or `mcp-sync` to apply." if drifted else "\nAll managed MCP servers are in sync.")
     return 1 if drifted else 0
@@ -493,10 +515,9 @@ def main(argv: list[str] | None = None) -> int:
 
     home = args.home or Path.home()
     state = args.state or (home / STATE_REL)
-    paths = target_paths(home)
     if args.command == "status":
-        return cmd_status(args.config, args.local_config, state, paths)
-    return cmd_sync(args.config, args.local_config, state, paths, args.dry_run)
+        return cmd_status(args.config, args.local_config, state, home)
+    return cmd_sync(args.config, args.local_config, state, home, args.dry_run)
 
 
 if __name__ == "__main__":

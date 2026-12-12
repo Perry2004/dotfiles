@@ -34,10 +34,33 @@ LINKS=(
   "k9s/skins/skin.yaml|Library/Application Support/k9s/skins/skin.yaml"
   "mcp/mcp-sync.py|.local/bin/mcp-sync"
   "skills/skills-sync.py|.local/bin/skills-sync"
-  "agents/AGENTS.md|.codex/AGENTS.md"
-  "agents/AGENTS.md|.claude/CLAUDE.md"
-  "agents/AGENTS.md|.gemini/AGENTS.md"
 )
+
+# Format: "harness|source_path_in_repo|destination_path"
+AGENT_LINKS=(
+  "codex|agents/AGENTS.md|.codex/AGENTS.md"
+  "claude|agents/AGENTS.md|.claude/CLAUDE.md"
+  "antigravity|agents/AGENTS.md|.gemini/AGENTS.md"
+)
+
+INSTALLED="$(python3 "$SCRIPT_DIR/harnesses.py")"
+harness_installed() {
+  [[ " $INSTALLED " == *" $1 "* ]]
+}
+
+for entry in "${AGENT_LINKS[@]}"; do
+  IFS='|' read -r harness source_rel dest_rel <<< "$entry"
+  if harness_installed "$harness"; then
+    LINKS+=("$source_rel|$dest_rel")
+  fi
+done
+
+# Still link ordinary dotfiles on machines without an agent.
+info() {
+  if [[ -n "$INSTALLED" ]]; then
+    echo "$@"
+  fi
+}
 
 remove_legacy_link() {
   local source_path="$1"
@@ -84,7 +107,7 @@ link_path() {
   fi
 
   if [[ -L "$dest_path" && "$(readlink "$dest_path")" == "$source_path" ]]; then
-    echo "Already linked $dest_path"
+    info "Already linked $dest_path"
     return
   fi
 
@@ -94,7 +117,7 @@ link_path() {
 
   mkdir -p "$(dirname "$dest_path")"
   ln -s "$source_path" "$dest_path"
-  echo "Linked $dest_path -> $source_path"
+  info "Linked $dest_path -> $source_path"
 }
 
 link_firefox_userchrome() {
@@ -102,7 +125,7 @@ link_firefox_userchrome() {
   local profile_rel
 
   if [[ ! -f "$profiles_ini" ]]; then
-    echo "Warning: Firefox profiles.ini not found, skipping userChrome.css..."
+    info "Warning: Firefox profiles.ini not found, skipping userChrome.css..."
     return
   fi
 
@@ -122,7 +145,7 @@ link_firefox_userchrome() {
     "$HOME/Library/Application Support/Firefox/$profile_rel/chrome/userChrome.css"
 }
 
-echo "Setting up dotfile symlinks from $REPO_DIR"
+info "Setting up dotfile symlinks from $REPO_DIR"
 
 remove_legacy_link "$REPO_DIR/vscode" "$(dest_path_for "Library/Application Support/Code/User")"
 remove_legacy_link "$REPO_DIR/k9s" "$(dest_path_for "Library/Application Support/k9s")"
@@ -138,4 +161,4 @@ if [[ "$USED_BACKUP" -eq 1 ]]; then
   echo "Existing files were backed up under $BACKUP_DIR"
 fi
 
-echo "Done."
+info "Done."

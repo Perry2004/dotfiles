@@ -9,26 +9,32 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import Any, TypeGuard
 
-TARGETS = ("codex", "claude", "antigravity")
+REPO_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_DIR / "scripts"))
+from harnesses import TARGETS, is_installed
+
 SKILL_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
-REPO_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_SKILLS_DIR = REPO_DIR / "skills"
 DEFAULT_CONFIG = DEFAULT_SKILLS_DIR / "skills.json"
 DEFAULT_LOCAL = DEFAULT_SKILLS_DIR / "skills.local.json"
 STATE_REL = Path(".local") / "state" / "skills-sync" / "managed.json"
 
+REMOTE_STORE = Path(".agents/skills")
+SKILL_DIRS = {
+    "codex": REMOTE_STORE,
+    "claude": Path(".claude/skills"),
+    "antigravity": Path(".gemini/config/skills"),
+}
+
 
 def target_dirs(home: Path) -> dict[str, Path]:
-    return {
-        "codex": home / ".agents" / "skills",
-        "claude": home / ".claude" / "skills",
-        "antigravity": home / ".gemini" / "config" / "skills",
-    }
+    return {t: home / SKILL_DIRS[t] for t in TARGETS if is_installed(t, home)}
 
 
 def resolve_pnpm() -> str:
@@ -73,7 +79,9 @@ def validate_name(name: str) -> None:
         raise SystemExit(f"Error: invalid skill name '{name}'.")
 
 
-def load_desired(config: Path, local: Path | None, skills_dir: Path) -> dict[str, dict[str, Any]]:
+def load_desired(
+    config: Path, local: Path | None, skills_dir: Path, dirs: dict[str, Path]
+) -> dict[str, dict[str, Any]]:
     if not config.exists():
         raise SystemExit(f"Error: config file not found: {config}")
 
@@ -121,7 +129,9 @@ def load_desired(config: Path, local: Path | None, skills_dir: Path) -> dict[str
             raise SystemExit(f"Error: skill '{name}' field 'enabled' must be boolean.")
         if not isinstance(targets, list) or not all(t in TARGETS for t in targets):
             raise SystemExit(f"Error: skill '{name}' field 'targets' must be a subset of {list(TARGETS)}.")
-        targets = list(dict.fromkeys(targets))
+        targets = [t for t in dirs if t in targets]
+        if not targets:
+            continue
 
         source, local_src = spec.get("source"), local_dirs.get(name)
         if source is not None and local_src is not None:
@@ -129,8 +139,6 @@ def load_desired(config: Path, local: Path | None, skills_dir: Path) -> dict[str
         if source is not None:
             if not isinstance(source, str) or not source.strip():
                 raise SystemExit(f"Error: skill '{name}' 'source' must be a non-empty string.")
-            if enabled and targets and "codex" not in targets:
-                raise SystemExit(f"Error: remote skill '{name}' lives in ~/.agents/skills; include 'codex' in targets.")
             desired[name] = {"kind": "remote", "source": source.strip(), "targets": targets, "enabled": enabled}
         elif local_src is not None:
             desired[name] = {"kind": "local", "path": local_src, "targets": targets, "enabled": enabled}
@@ -150,7 +158,8 @@ def load_state(path: Path) -> dict[str, dict[str, Any]]:
 
 
 def save_state(path: Path, entries: dict[str, dict[str, Any]]) -> None:
-    cleaned = {k: v for k, v in sorted(entries.items()) if v.get("targets")}
+    # The store may outlive its last link, or a staged install may be interrupted.
+    cleaned = {k: v for k, v in sorted(entries.items()) if v.get("targets") or v.get("inode")}
     atomic_write(path, json.dumps({"entries": cleaned}, indent=2) + "\n")
 
 
@@ -176,41 +185,48 @@ def is_skill_dir(path: Path) -> bool:
     return path.is_dir() and not path.is_symlink() and (path / "SKILL.md").is_file()
 
 
+def owns_store(path: Path, entry: dict[str, Any] | None) -> bool:
+    try:
+        return bool(entry and path.is_dir() and not path.is_symlink() and path.stat().st_ino == entry.get("inode"))
+    except OSError:
+        return False
+
+
 def owned_matches(path: Path, target: str, entry: dict[str, Any] | None) -> bool:
-    if entry is None:
-        return False
-    recorded = entry.get("targets", {}).get(target)
-    if not recorded:
-        return False
-    if entry["kind"] == "remote" and target == "codex":
-        inode = entry.get("inode")
-        try:
-            return path.is_dir() and not path.is_symlink() and isinstance(inode, int) and path.stat().st_ino == inode
-        except OSError:
-            return False
-    return link_matches(path, Path(recorded), strict=False)
+    if SKILL_DIRS[target] == REMOTE_STORE and entry and "inode" in entry:
+        return owns_store(path, entry)
+    recorded = entry and entry.get("targets", {}).get(target)
+    return bool(recorded and link_matches(path, Path(recorded), strict=False))
 
 
 def record_and_save(
-    state: Path, entries: dict[str, dict[str, Any]], name: str, spec: dict[str, Any], target: str, dest: Path
+    state: Path, entries: dict[str, dict[str, Any]], name: str, spec: dict[str, Any], target: str | None, dest: Path
 ) -> None:
     entry = entries.setdefault(name, {"kind": spec["kind"], "targets": {}})
     entry["kind"] = spec["kind"]
     if spec["kind"] == "remote":
         entry["source"] = spec["source"]
-        if target == "codex" and dest.is_dir() and not dest.is_symlink():
+        if target is None:
             entry["inode"] = dest.stat().st_ino
-    else:
-        entry.pop("source", None)
+    elif target is not None and SKILL_DIRS[target] == REMOTE_STORE:
         entry.pop("inode", None)
-    entry["targets"][target] = str(norm_direct(dest))
+        entry.pop("source", None)
+    if target is not None:
+        entry["targets"][target] = str(norm_direct(dest))
     save_state(state, entries)
 
 
-def preflight(desired: dict[str, dict[str, Any]], dirs: dict[str, Path], entries: dict[str, dict[str, Any]]) -> None:
+def preflight(
+    desired: dict[str, dict[str, Any]], dirs: dict[str, Path], entries: dict[str, dict[str, Any]], store: Path
+) -> None:
     for name, spec in desired.items():
         if not is_active(spec):
             continue
+        # A remote install also writes the shared store when no active target uses it directly.
+        if spec["kind"] == "remote" and all(dirs[t] != store for t in spec["targets"]):
+            p = store / name
+            if (p.exists() or p.is_symlink()) and not owns_store(p, entries.get(name)):
+                raise SystemExit(f"Error: unmanaged or modified remote store path at {p}.")
         for t in spec["targets"]:
             p = dirs[t] / name
             if (p.exists() or p.is_symlink()) and not owned_matches(p, t, entries.get(name)):
@@ -219,7 +235,7 @@ def preflight(desired: dict[str, dict[str, Any]], dirs: dict[str, Path], entries
     for name, entry in entries.items():
         spec = desired.get(name)
         for t in list(entry.get("targets", {})):
-            if is_active(spec) and t in spec["targets"]:
+            if t not in dirs or (is_active(spec) and t in spec["targets"]):
                 continue
             p = dirs[t] / name
             if (p.exists() or p.is_symlink()) and not owned_matches(p, t, entry):
@@ -229,21 +245,22 @@ def preflight(desired: dict[str, dict[str, Any]], dirs: dict[str, Path], entries
 def stage_install(
     source: str,
     names: list[str],
-    dirs: dict[str, Path],
+    store: Path,
     entries: dict[str, dict[str, Any]],
     state: Path,
     pnpm: str,
 ) -> None:
     with tempfile.TemporaryDirectory(prefix="skills-sync-") as stage_str:
         stage_home = Path(stage_str)
+        # This selects the installer's .agents/skills layout inside the temporary HOME.
         cmd = [pnpm, "dlx", "skills", "add", source, "-g", "-a", "codex", "-y"]
         for n in names:
             cmd.extend(["--skill", n])
-        res = subprocess.run(cmd, env={**os.environ, "HOME": str(stage_home)})
+        res = subprocess.run(cmd, check=False, env={**os.environ, "HOME": str(stage_home)})
         if res.returncode != 0:
             raise SystemExit(f"Error: command failed ({res.returncode}): {' '.join(cmd)}")
 
-        staged_root = stage_home / ".agents" / "skills"
+        staged_root = stage_home / REMOTE_STORE
         staged = {
             p.name: p
             for p in (staged_root.iterdir() if staged_root.is_dir() else [])
@@ -252,15 +269,15 @@ def stage_install(
         if set(staged) != set(names):
             raise SystemExit(f"Error: '{source}' installed {sorted(staged)}, expected exactly {sorted(names)}.")
 
-        dirs["codex"].mkdir(parents=True, exist_ok=True)
+        store.mkdir(parents=True, exist_ok=True)
         for n in names:
-            dest = dirs["codex"] / n
+            dest = store / n
             if dest.is_symlink():
                 dest.unlink()
             elif dest.is_dir():
                 shutil.rmtree(dest)
             shutil.move(str(staged[n]), str(dest))
-            record_and_save(state, entries, n, {"kind": "remote", "source": source}, "codex", dest)
+            record_and_save(state, entries, n, {"kind": "remote", "source": source}, None, dest)
 
 
 def cmd_sync(
@@ -273,16 +290,32 @@ def cmd_sync(
     *,
     force_update: bool = False,
 ) -> int:
-    desired = load_desired(config, local, skills_dir)
-    entries = load_state(state)
     dirs = target_dirs(home)
-    preflight(desired, dirs, entries)
+    store = home / REMOTE_STORE
+    desired = load_desired(config, local, skills_dir, dirs) if dirs else {}
+    entries = load_state(state)
+    preflight(desired, dirs, entries, store)
 
-    actions: dict[str, list[str]] = {t: [] for t in TARGETS}
+    if not dry_run:
+        missing = {t for t in TARGETS if t not in dirs and not (home / SKILL_DIRS[t]).is_dir()}
+        changed = False
+        for entry in entries.values():
+            for t in missing.intersection(entry.get("targets", {})):
+                del entry["targets"][t]
+                changed = True
+            if "inode" in entry and not store.is_dir():
+                del entry["inode"]
+                changed = True
+        if changed:
+            save_state(state, entries)
+    if not dirs:
+        return 0
 
-    # 1. Prune stale entries (non-canonical targets first, then codex).
-    for target in ("claude", "antigravity", "codex"):
-        for name in sorted(list(entries)):
+    actions: dict[str, list[str]] = {t: [] for t in dirs}
+
+    # 1. Prune links before the shared store.
+    for target in sorted(dirs, key=lambda t: dirs[t] == store):
+        for name in sorted(entries):
             entry = entries[name]
             if target not in entry.get("targets", {}):
                 continue
@@ -290,48 +323,57 @@ def cmd_sync(
             if is_active(spec) and target in spec["targets"]:
                 continue
             p = dirs[target] / name
-            if p.exists() or p.is_symlink():
+            shared = dirs[target] == store and is_active(spec) and spec["kind"] == "remote"
+            if not shared and (p.exists() or p.is_symlink()):
                 actions[target].append(f"- {name}")
                 if not dry_run:
                     p.unlink() if p.is_symlink() else shutil.rmtree(p)
             if not dry_run:
                 entry["targets"].pop(target, None)
-                if target == "codex":
+                if dirs[target] == store and not shared:
                     entry.pop("inode", None)
                     entry.pop("source", None)
                 save_state(state, entries)
+
+    # A store created without a direct consumer has no target entry of its own.
+    for name, entry in entries.items():
+        spec = desired.get(name)
+        if entry.get("targets") or (is_active(spec) and spec["kind"] == "remote"):
+            continue
+        if "inode" in entry and not dry_run:
+            if owns_store(store / name, entry):
+                shutil.rmtree(store / name)
+            entry.pop("inode")
+            save_state(state, entries)
 
     # 2. Install/refresh remote skills via staged temp HOME.
     by_source: dict[str, list[str]] = {}
     for name, spec in desired.items():
         if not is_active(spec) or spec["kind"] != "remote":
             continue
-        canon = dirs["codex"] / name
+        canon = store / name
         entry = entries.get(name)
         exists = canon.exists() or canon.is_symlink()
         if force_update or not is_skill_dir(canon) or not entry or entry.get("source") != spec["source"]:
-            actions["codex"].append(f"{'~' if exists else '+'} {name}")
+            for t in spec["targets"]:
+                if dirs[t] == store or link_matches(dirs[t] / name, canon, strict=False):
+                    actions[t].append(f"{'~' if exists else '+'} {name}")
             by_source.setdefault(spec["source"], []).append(name)
-
-    if force_update and not by_source:
-        print("No managed remote skills to update.")
-        return 0
 
     if not dry_run and by_source:
         pnpm_bin = resolve_pnpm()
         for source, names in by_source.items():
-            stage_install(source, names, dirs, entries, state, pnpm_bin)
+            stage_install(source, names, store, entries, state, pnpm_bin)
 
-    # 3. Reconcile symlinks for local (all targets) and remote (claude, antigravity).
+    # 3. Reconcile symlinks. The shared store itself needs no link.
     for name, spec in desired.items():
         if not is_active(spec):
             continue
         is_local = spec["kind"] == "local"
-        dest = spec["path"] if is_local else (dirs["codex"] / name)
-        link_targets = spec["targets"] if is_local else [t for t in ("claude", "antigravity") if t in spec["targets"]]
-        for target in link_targets:
+        dest = spec["path"] if is_local else (store / name)
+        for target in spec["targets"]:
             link = dirs[target] / name
-            if (is_local or is_skill_dir(dest)) and link_matches(link, dest):
+            if link == dest or link_matches(link, dest, strict=is_local):
                 if not dry_run:
                     record_and_save(state, entries, name, spec, target, dest)
                 continue
@@ -346,7 +388,7 @@ def cmd_sync(
                 record_and_save(state, entries, name, spec, target, dest)
 
     any_changed = False
-    for t in TARGETS:
+    for t in dirs:
         if not actions[t]:
             print(f"[ok]      {t:11s} {dirs[t]} (already in sync)")
         else:
@@ -358,7 +400,7 @@ def cmd_sync(
 
 
 def eval_cell(
-    name: str, spec: dict[str, Any] | None, t: str, dirs: dict[str, Path], entries: dict[str, dict[str, Any]]
+    name: str, spec: dict[str, Any] | None, t: str, dirs: dict[str, Path], entries: dict[str, dict[str, Any]], store: Path
 ) -> str:
     p = dirs[t] / name
     exists = p.exists() or p.is_symlink()
@@ -374,30 +416,33 @@ def eval_cell(
         return "DRIFT"
     if spec["kind"] == "local":
         return "synced" if link_matches(p, spec["path"]) else "DRIFT"
-    canon = dirs["codex"] / name
+    canon = store / name
     ok_src = entry is not None and entry.get("source") == spec["source"] and is_skill_dir(canon)
-    return "synced" if (ok_src and (t == "codex" or link_matches(p, canon))) else "DRIFT"
+    return "synced" if ok_src and owns_store(canon, entry) and (p == canon or link_matches(p, canon)) else "DRIFT"
 
 
 def cmd_status(config: Path, local: Path | None, skills_dir: Path, state: Path, home: Path) -> int:
-    desired = load_desired(config, local, skills_dir)
-    entries = load_state(state)
     dirs = target_dirs(home)
+    if not dirs:
+        return 0
+    desired = load_desired(config, local, skills_dir, dirs)
+    entries = load_state(state)
     live = {
         t: {p.name for p in dirs[t].iterdir() if not p.name.startswith(".") and (p.is_dir() or p.is_symlink())}
         if dirs[t].is_dir() else set()
-        for t in TARGETS
+        for t in dirs
     }
-    names = list(dict.fromkeys([*desired, *sorted(entries), *(n for t in TARGETS for n in sorted(live[t]))]))
+    managed = sorted(n for n, e in entries.items() if any(t in dirs for t in e.get("targets", {})))
+    names = list(dict.fromkeys([*desired, *managed, *(n for t in dirs for n in sorted(live[t]))]))
     w = max([len("SKILL"), *(len(n) for n in names)]) + 2
-    header = f"{'SKILL':<{w}} {'CODEX':<14} {'CLAUDE':<14} {'ANTIGRAVITY':<14}"
+    header = f"{'SKILL':<{w}} " + " ".join(f"{t.upper():<14}" for t in dirs)
     print(header + "\n" + "-" * len(header))
 
     drifted = False
     for name in names:
-        cells = [eval_cell(name, desired.get(name), t, dirs, entries) for t in TARGETS]
+        cells = [eval_cell(name, desired.get(name), t, dirs, entries, home / REMOTE_STORE) for t in dirs]
         drifted = drifted or any(c in ("MISSING", "DRIFT", "STALE", "CONFLICT") for c in cells)
-        print(f"{name:<{w}} {cells[0]:<14} {cells[1]:<14} {cells[2]:<14}")
+        print(f"{name:<{w}} " + " ".join(f"{cell:<14}" for cell in cells))
 
     if drifted:
         print("\nOut of sync. Run `skills-sync --dry-run` to preview or `skills-sync` to apply.")
