@@ -66,6 +66,7 @@ const CATALOG = {
     },
     claude: {
       match: /^claude-(opus|sonnet|haiku)-/,
+      exclude: /^claude-(?:opus|sonnet)-5-5-(?:low|medium|high)$/,
       maxTokens: 65_536,
       reasoning: false,
     },
