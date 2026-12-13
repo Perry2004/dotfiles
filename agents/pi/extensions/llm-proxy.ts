@@ -137,7 +137,7 @@ async function loadProxy(): Promise<ProxyConfig | undefined> {
 }
 
 function matchChatFamily(id: string): ChatFamilySpec | undefined {
-  for (const family of Object.values(CATALOG.chat)) {
+  for (const family of Object.values<ChatFamilySpec>(CATALOG.chat)) {
     if (family.match.test(id) && !family.exclude?.test(id)) return family;
   }
   return undefined;
@@ -380,5 +380,38 @@ export default async function (pi: ExtensionAPI) {
       signal.throwIfAborted();
       return refreshed.length ? refreshed : models;
     },
+  });
+
+  // Offer hosted search to GPT chat models through the proxy's Responses API.
+  if (provider !== "llm-proxy" || api !== "openai-responses") return;
+  pi.on("before_provider_request", ({ payload }, { model }) => {
+    if (
+      model?.provider !== provider ||
+      model.api !== api ||
+      matchChatFamily(model.id) !== CATALOG.chat.codex ||
+      !isObject(payload) ||
+      payload.model !== model.id ||
+      !Array.isArray(payload.input)
+    )
+      return;
+
+    // Don't enable tools or broaden a caller's restricted tool choice.
+    const { tools, tool_choice } = payload;
+    if (
+      !Array.isArray(tools) ||
+      !tools.length ||
+      payload.max_tool_calls === 0 ||
+      (tool_choice !== undefined && tool_choice !== "auto") ||
+      tools.some(
+        (tool) =>
+          typeof tool?.type !== "string" || /^web_search(?:_|$)/.test(tool.type),
+      )
+    )
+      return;
+
+    return {
+      ...payload,
+      tools: [...tools, { type: "web_search", external_web_access: true }],
+    };
   });
 }
