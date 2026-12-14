@@ -3,6 +3,9 @@
     "find-skills": {
       "source": "vercel-labs/skills"
     },
+    "hyperframes": {
+      "source": "heygen-com/hyperframes"
+    },
     "remotion-best-practices": {
       "source": "remotion-dev/skills"
     },
