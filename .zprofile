@@ -14,7 +14,8 @@ fi
 path=("$HOME/.local/bin" ${path:#"$HOME/.local/bin"})
 export PATH
 
-# Keep Google Workspace CLI telemetry off 
+# Opt out of CLI telemetry. The skills CLI also skips remote security audits.
+export DO_NOT_TRACK=1
 export GWSCLI_TELEMETRY_ENABLED=0
 
 # Include GNU Make's gnumake in PATH, so `make` uses it instead of macOS make.
