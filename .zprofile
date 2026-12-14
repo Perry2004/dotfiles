@@ -14,6 +14,9 @@ fi
 path=("$HOME/.local/bin" ${path:#"$HOME/.local/bin"})
 export PATH
 
+# Keep Google Workspace CLI telemetry off 
+export GWSCLI_TELEMETRY_ENABLED=0
+
 # Include GNU Make's gnumake in PATH, so `make` uses it instead of macOS make.
 gnumake_path="/opt/homebrew/opt/make/libexec/gnubin"
 if [[ -d "$gnumake_path" ]]; then
