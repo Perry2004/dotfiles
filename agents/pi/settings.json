@@ -5,7 +5,7 @@
   "defaultThinkingLevel": "high",
   "defaultTools": ["+codemode"],
   "codemode": {
-    "mode": "on",
+    "mode": "only",
     "inlineBudget": 0
   },
   "cacheWarming": "off",
