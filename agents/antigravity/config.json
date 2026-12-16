@@ -1,7 +1,7 @@
 {
   "gateway": {
     "enabled": true,
-    "url": "https://llm.perryz.net/antigravity",
+    "url": "https://llm.perryz.net",
     "wireProtocol": "genai"
   },
   "models": {

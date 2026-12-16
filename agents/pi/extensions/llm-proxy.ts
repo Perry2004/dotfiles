@@ -9,8 +9,7 @@ import {
   type ProviderModelConfig,
   readStoredCredential,
 } from "@earendil-works/pi-coding-agent";
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 // ============================================================================
@@ -21,7 +20,6 @@ const CONFIG = {
   files: {
     models: "models.json",
     settings: "settings.json",
-    cacheDir: join(getAgentDir(), "cache"),
   },
   proxy: {
     defaultApi: "openai-responses",
@@ -39,46 +37,9 @@ const CONFIG = {
   },
 } as const;
 
-interface ChatFamilySpec {
-  match: RegExp;
-  exclude?: RegExp;
-  contextWindow?: number;
-  maxTokens: number;
-  reasoning: boolean | ((id: string) => boolean);
-  input?: ("text" | "image")[];
-}
-
-const CATALOG = {
-  chat: {
-    codex: {
-      match: /^gpt-\d/,
-      maxTokens: 128_000,
-      reasoning: true,
-    },
-    gemini: {
-      // Allow base families only. The global list also includes router models,
-      // autocomplete, orchestrators, image IDs and fixed thinking variants.
-      match: /^gemini-\d+(?:\.\d+)?-(?:[a-z]+|flash-lite)$/,
-      exclude:
-        /-(?:image|embedding|preview|thinking|tiered|orchestrator|low|medium|high|xhigh)$/,
-      maxTokens: 65_536,
-      reasoning: (id: string) => !id.startsWith("gemini-2."),
-    },
-    claude: {
-      match: /^claude-(opus|sonnet|haiku)-/,
-      exclude: /^claude-(?:opus|sonnet)-5-5-(?:low|medium|high)$/,
-      maxTokens: 65_536,
-      reasoning: false,
-    },
-  } satisfies Record<string, ChatFamilySpec>,
-  image: {
-    // Prefer the highest numeric version; unsuffixed release beats variants.
-    latestGptImageMatch: /^gpt-image-\d/,
-    // CPA's OpenAI Images endpoint rejects Nano Banana, so these use Gemini's
-    // native generateContent endpoint on the same proxy.
-    geminiNativeIds: new Set<string>(["gemini-nano-banana-3"]),
-  },
-};
+const GPT_CHAT = /^gpt-\d/;
+// Nano Banana requires the native generateContent endpoint on the same proxy.
+const GEMINI_IMAGE = "gemini-nano-banana-3";
 
 // ============================================================================
 // Proxy Config & Model Catalog
@@ -89,7 +50,6 @@ interface ProxyConfig {
   baseUrl: string;
   api: string;
   imageApi: string;
-  cache: string;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -120,7 +80,6 @@ async function loadProxy(): Promise<ProxyConfig | undefined> {
     if (typeof entry.baseUrl !== "string") continue;
     const baseUrl = entry.baseUrl.trim().replace(/\/+$/, "");
     if (!/^https?:\/\//i.test(baseUrl) || !URL.canParse(baseUrl)) continue;
-    const safeProvider = encodeURIComponent(provider.toWellFormed());
     const config: ProxyConfig = {
       provider,
       baseUrl,
@@ -128,7 +87,6 @@ async function loadProxy(): Promise<ProxyConfig | undefined> {
         (typeof entry.api === "string" && entry.api.trim()) ||
         CONFIG.proxy.defaultApi,
       imageApi: `${provider}-images`,
-      cache: join(CONFIG.files.cacheDir, `${safeProvider}.json`),
     };
     if (provider === defaultProvider) return config;
     fallback ??= config;
@@ -136,25 +94,18 @@ async function loadProxy(): Promise<ProxyConfig | undefined> {
   return fallback;
 }
 
-function matchChatFamily(id: string): ChatFamilySpec | undefined {
-  for (const family of Object.values<ChatFamilySpec>(CATALOG.chat)) {
-    if (family.match.test(id) && !family.exclude?.test(id)) return family;
-  }
-  return undefined;
-}
-
 function buildCatalog(ids: string[], imageApi: string): ProviderModelConfig[] {
   const models: ProviderModelConfig[] = [];
   const unique = [...new Set(ids)].sort();
   const latestGptImage = unique
-    .filter((id) => CATALOG.image.latestGptImageMatch.test(id))
+    .filter((id) => /^gpt-image-\d/.test(id))
     .sort((a, b) => {
       const version = (id: string) => id.split("-")[2] ?? "";
       return version(b).localeCompare(version(a), "en", { numeric: true });
     })[0];
 
   for (const id of unique) {
-    if (id === latestGptImage || CATALOG.image.geminiNativeIds.has(id)) {
+    if (id === latestGptImage || id === GEMINI_IMAGE) {
       models.push({
         type: "image",
         id,
@@ -167,13 +118,17 @@ function buildCatalog(ids: string[], imageApi: string): ProviderModelConfig[] {
       continue;
     }
 
-    const family = matchChatFamily(id);
-    if (!family) continue;
+    // CPA controls visibility; skip non-chat operations without an adapter.
+    if (
+      !id ||
+      id === "codex-auto-review" ||
+      /(?:^|-)(?:image|embedding|autocomplete)(?:-|$)/.test(id)
+    )
+      continue;
 
+    const gpt = GPT_CHAT.test(id);
     const reasoning =
-      typeof family.reasoning === "function"
-        ? family.reasoning(id)
-        : family.reasoning;
+      gpt || (id.startsWith("gemini-") && !id.startsWith("gemini-2."));
     models.push({
       type: "chat",
       id,
@@ -181,67 +136,40 @@ function buildCatalog(ids: string[], imageApi: string): ProviderModelConfig[] {
       cost: CONFIG.defaults.cost,
       reasoning,
       ...(reasoning && { thinkingLevelMap: CONFIG.defaults.thinkingLevelMap }),
-      input: family.input ?? CONFIG.defaults.input,
-      contextWindow: family.contextWindow ?? CONFIG.defaults.contextWindow,
-      maxTokens: family.maxTokens,
+      input: CONFIG.defaults.input,
+      contextWindow: CONFIG.defaults.contextWindow,
+      maxTokens: gpt ? 128_000 : 65_536,
     });
   }
   return models;
 }
 
-async function snapshot(cache: string, ids: string[]) {
-  const tmp = `${cache}.${randomUUID()}`;
-  try {
-    await mkdir(CONFIG.files.cacheDir, { recursive: true });
-    await writeFile(tmp, JSON.stringify(ids), { mode: 0o600 });
-    await rename(tmp, cache);
-  } finally {
-    await rm(tmp, { force: true });
-  }
-}
-
 async function discover(
-  { baseUrl, cache, imageApi }: ProxyConfig,
+  { baseUrl, imageApi }: ProxyConfig,
   credential?: Credential,
   signal?: AbortSignal,
 ): Promise<ProviderModelConfig[]> {
   signal?.throwIfAborted();
-  if (credential?.type === "api_key" && credential.key) {
-    try {
-      const timeout = AbortSignal.timeout(CONFIG.proxy.discoveryTimeoutMs);
-      const res = await fetch(`${baseUrl}${CONFIG.proxy.modelsPath}`, {
-        headers: { Authorization: `Bearer ${credential.key}` },
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-        redirect: "error",
-      });
-      if (res.ok) {
-        const { data } = (await res.json()) as { data: { id: string }[] };
-        const models = buildCatalog(
-          data.map((m) => m.id).filter((id) => typeof id === "string"),
-          imageApi,
-        );
-        if (models.length) {
-          signal?.throwIfAborted();
-          // Cache only public model IDs. A read-only cache must not block startup.
-          await snapshot(
-            cache,
-            models.map((m) => m.id),
-          ).catch(() => undefined);
-          return models;
-        }
-      }
-    } catch {
-      signal?.throwIfAborted();
-    }
-  }
+  if (credential?.type !== "api_key" || !credential.key) return [];
+  // CPA scopes the catalog to the current key. Never reuse a provider snapshot.
   try {
-    const ids: unknown = JSON.parse(await readFile(cache, "utf8"));
-    if (Array.isArray(ids) && ids.every((id) => typeof id === "string"))
-      return buildCatalog(ids, imageApi);
+    const timeout = AbortSignal.timeout(CONFIG.proxy.discoveryTimeoutMs);
+    const res = await fetch(`${baseUrl}${CONFIG.proxy.modelsPath}`, {
+      headers: { Authorization: `Bearer ${credential.key}` },
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      redirect: "error",
+    });
+    if (!res.ok) return [];
+    const { data } = (await res.json()) as { data: { id: string }[] };
+    signal?.throwIfAborted();
+    return buildCatalog(
+      data.map((m) => m.id).filter((id) => typeof id === "string"),
+      imageApi,
+    );
   } catch {
-    // No usable snapshot on first launch.
+    signal?.throwIfAborted();
+    return [];
   }
-  return [];
 }
 
 // ============================================================================
@@ -254,7 +182,7 @@ function imageRequest(
   prompt: string,
   aspectRatio?: string,
 ) {
-  if (CATALOG.image.geminiNativeIds.has(id)) {
+  if (id === GEMINI_IMAGE) {
     return {
       url: new URL(CONFIG.proxy.geminiImagesPath(id), baseUrl),
       payload: {
@@ -365,20 +293,26 @@ export default async function (pi: ExtensionAPI) {
   const config = await loadProxy();
   if (!config) return;
   const { provider, baseUrl, api, imageApi } = config;
-  const models = await discover(config, readStoredCredential(provider));
+  let current = readStoredCredential(provider);
+  let models = await discover(config, current);
   pi.registerProvider(provider, {
     baseUrl,
     api,
     models,
     images: { [imageApi]: imageProvider(baseUrl) },
     async refreshModels({ allowNetwork, credential, signal }) {
-      const refreshed = await discover(
-        config,
-        allowNetwork ? credential : undefined,
-        signal,
-      );
-      signal.throwIfAborted();
-      return refreshed.length ? refreshed : models;
+      // Pi refreshes offline immediately after registration.
+      if (allowNetwork) {
+        models = await discover(config, credential, signal);
+        current = credential;
+      } else if (
+        credential?.type !== "api_key" ||
+        current?.type !== "api_key" ||
+        credential.key !== current.key
+      ) {
+        models = [];
+      }
+      return models;
     },
   });
 
@@ -388,7 +322,7 @@ export default async function (pi: ExtensionAPI) {
     if (
       model?.provider !== provider ||
       model.api !== api ||
-      matchChatFamily(model.id) !== CATALOG.chat.codex ||
+      !GPT_CHAT.test(model.id) ||
       !isObject(payload) ||
       payload.model !== model.id ||
       !Array.isArray(payload.input)
