@@ -6,6 +6,15 @@
     "hyperframes": {
       "source": "heygen-com/hyperframes"
     },
+    "hyperframes-cli": {
+      "source": "heygen-com/hyperframes"
+    },
+    "hyperframes-registry": {
+      "source": "heygen-com/hyperframes"
+    },
+    "media-use": {
+      "source": "heygen-com/hyperframes"
+    },
     "remotion-best-practices": {
       "source": "remotion-dev/skills"
     },
