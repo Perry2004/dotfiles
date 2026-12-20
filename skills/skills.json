@@ -3,6 +3,9 @@
     "find-skills": {
       "source": "vercel-labs/skills"
     },
+    "grilling": {
+      "source": "mattpocock/skills"
+    },
     "hyperframes": {
       "source": "heygen-com/hyperframes"
     },
