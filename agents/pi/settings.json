@@ -1,5 +1,8 @@
 {
   "$schema": "https://pi.dev/schemas/settings.schema.json",
+  "compaction": {
+    "reserveTokens": 50000
+  },
   "defaultProvider": "llm-proxy",
   "defaultModel": "gpt-6.3-astra",
   "defaultThinkingLevel": "high",
