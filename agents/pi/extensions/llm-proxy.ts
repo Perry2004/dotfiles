@@ -12,31 +12,10 @@ import {
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-// ============================================================================
-// Global Configuration
-// ============================================================================
-
-const CONFIG = {
-  files: {
-    models: "models.json",
-    settings: "settings.json",
-  },
-  proxy: {
-    defaultApi: "openai-responses",
-    discoveryTimeoutMs: 5_000,
-    modelsPath: "/models",
-    openaiImagesPath: "/images/generations",
-    geminiImagesPath: (id: string) => `/v1beta/models/${id}:generateContent`,
-  },
-  defaults: {
-    // The proxy advertises IDs without prices; billing stays with the proxy.
-    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-    contextWindow: 500_000,
-    input: ["text", "image"] as ("text" | "image")[],
-    thinkingLevelMap: { minimal: null, xhigh: "xhigh" } as const,
-  },
-} as const;
-
+const PROVIDER = "llm-proxy";
+const IMAGE_API = `${PROVIDER}-images`;
+// Billing stays with the proxy.
+const COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const GPT_CHAT = /^gpt-\d/;
 // Nano Banana requires the native generateContent endpoint on the same proxy.
 const GEMINI_IMAGE = "gemini-nano-banana-3";
@@ -45,56 +24,26 @@ const GEMINI_IMAGE = "gemini-nano-banana-3";
 // Proxy Config & Model Catalog
 // ============================================================================
 
-interface ProxyConfig {
-  provider: string;
-  baseUrl: string;
-  api: string;
-  imageApi: string;
-}
-
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-async function readConfig(file: string): Promise<Record<string, unknown>> {
+async function loadProxy() {
   try {
-    const value: unknown = JSON.parse(
-      await readFile(join(getAgentDir(), file), "utf8"),
-    );
-    return isObject(value) ? value : {};
-  } catch {
-    return {};
-  }
-}
-
-async function loadProxy(): Promise<ProxyConfig | undefined> {
-  const [{ providers }, { defaultProvider }] = await Promise.all([
-    readConfig(CONFIG.files.models),
-    readConfig(CONFIG.files.settings),
-  ]);
-  if (!isObject(providers)) return;
-
-  let fallback: ProxyConfig | undefined;
-  for (const [provider, entry] of Object.entries(providers)) {
-    if (!provider.trim() || !isObject(entry)) continue;
-    if (typeof entry.baseUrl !== "string") continue;
+    const file = join(getAgentDir(), "models.json");
+    const { providers } = JSON.parse(await readFile(file, "utf8"));
+    const entry: unknown = providers?.[PROVIDER];
+    if (!isObject(entry) || typeof entry.baseUrl !== "string") return;
     const baseUrl = entry.baseUrl.trim().replace(/\/+$/, "");
-    if (!/^https?:\/\//i.test(baseUrl) || !URL.canParse(baseUrl)) continue;
-    const config: ProxyConfig = {
-      provider,
-      baseUrl,
-      api:
-        (typeof entry.api === "string" && entry.api.trim()) ||
-        CONFIG.proxy.defaultApi,
-      imageApi: `${provider}-images`,
-    };
-    if (provider === defaultProvider) return config;
-    fallback ??= config;
+    if (!/^https?:\/\//i.test(baseUrl) || !URL.canParse(baseUrl)) return;
+    const api = typeof entry.api === "string" && entry.api.trim();
+    return { baseUrl, api: api || "openai-responses" };
+  } catch {
+    return;
   }
-  return fallback;
 }
 
-function buildCatalog(ids: string[], imageApi: string): ProviderModelConfig[] {
+function buildCatalog(ids: string[]): ProviderModelConfig[] {
   const models: ProviderModelConfig[] = [];
   const unique = [...new Set(ids)].sort();
   const latestGptImage = unique
@@ -110,10 +59,10 @@ function buildCatalog(ids: string[], imageApi: string): ProviderModelConfig[] {
         type: "image",
         id,
         name: id,
-        api: imageApi,
+        api: IMAGE_API,
         input: ["text"],
         output: ["image"],
-        cost: CONFIG.defaults.cost,
+        cost: COST,
       });
       continue;
     }
@@ -126,18 +75,18 @@ function buildCatalog(ids: string[], imageApi: string): ProviderModelConfig[] {
     )
       continue;
 
+    // CPA lists IDs, not limits or capabilities. Pi requires these for chat.
     const gpt = GPT_CHAT.test(id);
     const reasoning =
       gpt || (id.startsWith("gemini-") && !id.startsWith("gemini-2."));
     models.push({
-      type: "chat",
       id,
       name: id,
-      cost: CONFIG.defaults.cost,
+      cost: COST,
       reasoning,
-      ...(reasoning && { thinkingLevelMap: CONFIG.defaults.thinkingLevelMap }),
-      input: CONFIG.defaults.input,
-      contextWindow: CONFIG.defaults.contextWindow,
+      ...(reasoning && { thinkingLevelMap: { minimal: null, xhigh: "xhigh" } }),
+      input: ["text", "image"],
+      contextWindow: 500_000,
       maxTokens: gpt ? 128_000 : 65_536,
     });
   }
@@ -145,7 +94,7 @@ function buildCatalog(ids: string[], imageApi: string): ProviderModelConfig[] {
 }
 
 async function discover(
-  { baseUrl, imageApi }: ProxyConfig,
+  baseUrl: string,
   credential?: Credential,
   signal?: AbortSignal,
 ): Promise<ProviderModelConfig[]> {
@@ -153,8 +102,8 @@ async function discover(
   if (credential?.type !== "api_key" || !credential.key) return [];
   // CPA scopes the catalog to the current key. Never reuse a provider snapshot.
   try {
-    const timeout = AbortSignal.timeout(CONFIG.proxy.discoveryTimeoutMs);
-    const res = await fetch(`${baseUrl}${CONFIG.proxy.modelsPath}`, {
+    const timeout = AbortSignal.timeout(5_000);
+    const res = await fetch(`${baseUrl}/models`, {
       headers: { Authorization: `Bearer ${credential.key}` },
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       redirect: "error",
@@ -164,7 +113,6 @@ async function discover(
     signal?.throwIfAborted();
     return buildCatalog(
       data.map((m) => m.id).filter((id) => typeof id === "string"),
-      imageApi,
     );
   } catch {
     signal?.throwIfAborted();
@@ -184,7 +132,7 @@ function imageRequest(
 ) {
   if (id === GEMINI_IMAGE) {
     return {
-      url: new URL(CONFIG.proxy.geminiImagesPath(id), baseUrl),
+      url: new URL(`/v1beta/models/${id}:generateContent`, baseUrl),
       payload: {
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: {
@@ -195,7 +143,7 @@ function imageRequest(
     };
   }
   return {
-    url: `${baseUrl}${CONFIG.proxy.openaiImagesPath}`,
+    url: `${baseUrl}/images/generations`,
     payload: { model: id, prompt, response_format: "b64_json" },
   };
 }
@@ -225,7 +173,7 @@ function decodeImages(body: ImageResponse) {
   });
 }
 
-const imageProvider = (baseUrl: string): ProviderImages => ({
+const imageProvider: ProviderImages = {
   async generateImages(model, context, options) {
     const result = {
       api: model.api,
@@ -249,7 +197,7 @@ const imageProvider = (baseUrl: string): ProviderImages => ({
       return failure("Expected a text-only image prompt");
     try {
       const { url, payload } = imageRequest(
-        (model.baseUrl ?? baseUrl).replace(/\/+$/, ""),
+        model.baseUrl.replace(/\/+$/, ""),
         model.id,
         prompt,
         options.aspectRatio,
@@ -283,7 +231,7 @@ const imageProvider = (baseUrl: string): ProviderImages => ({
       return failure("Image request failed");
     }
   },
-});
+};
 
 // ============================================================================
 // Extension Entrypoint
@@ -292,18 +240,18 @@ const imageProvider = (baseUrl: string): ProviderImages => ({
 export default async function (pi: ExtensionAPI) {
   const config = await loadProxy();
   if (!config) return;
-  const { provider, baseUrl, api, imageApi } = config;
-  let current = readStoredCredential(provider);
-  let models = await discover(config, current);
-  pi.registerProvider(provider, {
+  const { baseUrl, api } = config;
+  let current = readStoredCredential(PROVIDER);
+  let models = await discover(baseUrl, current);
+  pi.registerProvider(PROVIDER, {
     baseUrl,
     api,
     models,
-    images: { [imageApi]: imageProvider(baseUrl) },
+    images: { [IMAGE_API]: imageProvider },
     async refreshModels({ allowNetwork, credential, signal }) {
       // Pi refreshes offline immediately after registration.
       if (allowNetwork) {
-        models = await discover(config, credential, signal);
+        models = await discover(baseUrl, credential, signal);
         current = credential;
       } else if (
         credential?.type !== "api_key" ||
@@ -317,10 +265,10 @@ export default async function (pi: ExtensionAPI) {
   });
 
   // Offer hosted search to GPT chat models through the proxy's Responses API.
-  if (provider !== "llm-proxy" || api !== "openai-responses") return;
+  if (api !== "openai-responses") return;
   pi.on("before_provider_request", ({ payload }, { model }) => {
     if (
-      model?.provider !== provider ||
+      model?.provider !== PROVIDER ||
       model.api !== api ||
       !GPT_CHAT.test(model.id) ||
       !isObject(payload) ||
@@ -345,7 +293,7 @@ export default async function (pi: ExtensionAPI) {
 
     return {
       ...payload,
-      tools: [...tools, { type: "web_search", external_web_access: true }],
+      tools: [...tools, { type: "web_search" }],
     };
   });
 }
