@@ -1,2 +1,3 @@
 - When opening browser tabs, use Vivaldi in a new window unless the tab is already open.
 - When logins are needed, use the Bitwarden extension in Vivaldi.
+- When delegating tasks, choose a model and reasoning effort based on task complexity and risk.
