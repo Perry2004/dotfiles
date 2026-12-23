@@ -5,13 +5,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import stat
+import subprocess
 import sys
 import tomllib
 from collections.abc import Iterator
+from http.client import HTTPException
 from importlib import import_module
 from pathlib import Path
 from typing import Any
+from urllib.request import Request, urlopen
 
 AGENTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(AGENTS.parent / "scripts"))
@@ -195,7 +199,88 @@ def render_codex(
     return result
 
 
-def plan(template: Path | None, path: Path, overlay: Settings) -> tuple[str, str]:
+def file_state(path: Path, original: str, updated: str) -> str:
+    if not path.exists():
+        return "MISSING"
+    if updated != original:
+        return "DRIFT"
+    if stat.S_IMODE(path.stat().st_mode) != 0o600:
+        return "permissions"
+    return "synced"
+
+
+def model_ids(entries: Any, key: str) -> set[str]:
+    if not isinstance(entries, list):
+        raise TypeError
+    ids = set()
+    for entry in entries:
+        name = entry[key]
+        if not isinstance(name, str) or not name:
+            raise ValueError
+        ids.add(name)
+    return ids
+
+
+def plan_catalog(path: Path, config: Settings) -> tuple[str, str] | None:
+    if path.is_symlink():
+        raise SystemExit(f"Error: refusing to replace symlink at {path}.")
+    reason = "no configured custom provider or credential"
+    try:
+        provider = config["model_providers"][config["model_provider"]]
+        base_url = provider["base_url"]
+        token = provider.get("experimental_bearer_token") or os.getenv(
+            provider.get("env_key", "")
+        )
+        if (
+            not isinstance(token, str)
+            or not token.strip()
+            or not base_url.startswith(("https://", "http://"))
+        ):
+            raise ValueError
+
+        reason = "could not load bundled Codex models"
+        result = subprocess.run(
+            ["codex", "debug", "models", "--bundled"],
+            capture_output=True,
+            check=True,
+            timeout=10,
+        )
+        bundled = json.loads(result.stdout)["models"]
+        slugs = model_ids(bundled, "slug")
+        if not slugs:
+            raise ValueError
+
+        reason = "could not load provider models"
+        request = Request(base_url.rstrip("/") + "/models")
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+        with urlopen(request, timeout=10) as response:
+            available = model_ids(json.load(response)["data"], "id")
+    except (
+        OSError,
+        HTTPException,
+        subprocess.SubprocessError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+    ):
+        print(f"Warning: skipping {path} ({reason}).", file=sys.stderr)
+        return None
+
+    original = path.read_text(encoding="utf-8") if path.exists() else ""
+    catalog = parse(path, original) if original else {"models": []}
+    local = catalog["models"]
+    model_ids(local, "slug")
+    catalog["models"] = [m for m in bundled if m["slug"] in available] + [
+        m for m in local if m["slug"] not in slugs
+    ]
+    updated = json.dumps(catalog, indent=2, ensure_ascii=False) + "\n"
+    return file_state(path, original, updated), updated
+
+
+def plan(
+    template: Path | None, path: Path, overlay: Settings
+) -> Iterator[tuple[Path, str, str]]:
     if path.is_symlink():
         raise SystemExit(f"Error: refusing to replace symlink at {path}.")
     managed = (
@@ -203,23 +288,26 @@ def plan(template: Path | None, path: Path, overlay: Settings) -> tuple[str, str
         if template
         else overlay
     )
-    exists = path.exists()
-    original = path.read_text(encoding="utf-8") if exists else ""
+    original = path.read_text(encoding="utf-8") if path.exists() else ""
     live = parse(path, original) if original.strip() else {}
     expected = merge(live, managed) if template else {**live, **managed}
     updated = original
     if path.suffix == ".toml":
         expected.pop("desktop", None)
+        location = expected.get("model_catalog_json", "custom_models.json")
+        catalog_path = path.parent / Path(location).expanduser()
+        # Keep live provider credentials paired with their configured endpoint.
+        catalog = plan_catalog(catalog_path, live if live else expected)
+        if catalog:
+            yield catalog_path, *catalog
+            if "model_catalog_json" not in expected:
+                managed["model_catalog_json"] = expected["model_catalog_json"] = str(
+                    catalog_path.absolute()
+                )
         updated = render_codex(original, live, managed, expected)
     elif json.dumps(live) != json.dumps(expected):
         updated = json.dumps(expected, indent=2, ensure_ascii=False) + "\n"
-    if not exists:
-        return "MISSING", updated
-    if updated != original:
-        return "DRIFT", updated
-    if stat.S_IMODE(path.stat().st_mode) != 0o600:
-        return "permissions", updated
-    return "synced", updated
+    yield path, file_state(path, original, updated), updated
 
 
 def run(args: argparse.Namespace) -> int:
@@ -245,8 +333,8 @@ def run(args: argparse.Namespace) -> int:
                 if not override:
                     continue
                 template = None
-            state, content = plan(template, path, override)
-            plans.append((target, path, state, content))
+            for output, state, content in plan(template, path, override):
+                plans.append((target, output, state, content))
 
     drift = any(state != "synced" for _, _, state, _ in plans)
     if args.command == "status":
