@@ -9,94 +9,117 @@
     "list": [
       {
         "displayName": "Gemini 4 Neon (Low)",
+        "maxTokens": 500000,
         "modelId": "gemini-4-neon-low"
       },
       {
         "displayName": "Gemini 4 Neon (Medium)",
+        "maxTokens": 500000,
         "modelId": "gemini-4-neon-medium"
       },
       {
         "displayName": "Gemini 4 Neon (High)",
+        "maxTokens": 500000,
         "modelId": "gemini-4-neon-high"
       },
       {
         "displayName": "Gemini 4 Neon (Extra)",
+        "maxTokens": 500000,
         "modelId": "gemini-4-neon-xhigh"
       },
       {
         "displayName": "Gemini 4 Carbon (Low)",
+        "maxTokens": 500000,
         "modelId": "gemini-4-carbon-low"
       },
       {
         "displayName": "Gemini 4 Carbon (Medium)",
+        "maxTokens": 500000,
         "modelId": "gemini-4-carbon-medium"
       },
       {
         "displayName": "Gemini 4 Carbon (High)",
+        "maxTokens": 500000,
         "modelId": "gemini-4-carbon-high"
       },
       {
         "displayName": "Gemini 4 Hydrogen (Low)",
+        "maxTokens": 500000,
         "modelId": "gemini-4-hydrogen-low"
       },
       {
         "displayName": "Gemini 4 Hydrogen (Medium)",
+        "maxTokens": 500000,
         "modelId": "gemini-4-hydrogen-medium"
       },
       {
         "displayName": "Gemini 4 Hydrogen (High)",
+        "maxTokens": 500000,
         "modelId": "gemini-4-hydrogen-high"
       },
       {
         "displayName": "Gemini 4 Hydrogen (Extra)",
+        "maxTokens": 500000,
         "modelId": "gemini-4-hydrogen-xhigh"
       },
       {
         "displayName": "Gemini Helium (Low)",
+        "maxTokens": 500000,
         "modelId": "gemini-helium-low"
       },
       {
         "displayName": "Gemini Helium (Medium)",
+        "maxTokens": 500000,
         "modelId": "gemini-helium-medium"
       },
       {
         "displayName": "Gemini Helium (High)",
+        "maxTokens": 500000,
         "modelId": "gemini-helium-high"
       },
       {
         "displayName": "Gemini Helium (Extra)",
+        "maxTokens": 500000,
         "modelId": "gemini-helium-xhigh"
       },
       {
         "displayName": "Claude Sonnet 5.5 (Low)",
+        "maxTokens": 500000,
         "modelId": "claude-sonnet-5-5-low"
       },
       {
         "displayName": "Claude Sonnet 5.5 (Medium)",
+        "maxTokens": 500000,
         "modelId": "claude-sonnet-5-5-medium"
       },
       {
         "displayName": "Claude Sonnet 5.5 (High)",
+        "maxTokens": 500000,
         "modelId": "claude-sonnet-5-5-high"
       },
       {
         "displayName": "Claude Opus 5.5 (Low)",
+        "maxTokens": 500000,
         "modelId": "claude-opus-5-5-low"
       },
       {
         "displayName": "Claude Opus 5.5 (Medium)",
+        "maxTokens": 500000,
         "modelId": "claude-opus-5-5-medium"
       },
       {
         "displayName": "Claude Opus 5.5 (High)",
+        "maxTokens": 500000,
         "modelId": "claude-opus-5-5-high"
       },
       {
         "displayName": "Gemini 3 Flash",
+        "maxTokens": 500000,
         "modelId": "gemini-3-flash"
       },
       {
         "displayName": "Gemini 3.5 Flash Lite",
+        "maxTokens": 500000,
         "modelId": "gemini-3.5-flash-lite"
       }
     ]
