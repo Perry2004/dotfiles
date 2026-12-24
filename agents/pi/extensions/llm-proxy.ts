@@ -14,11 +14,24 @@ import { join } from "node:path";
 
 const PROVIDER = "llm-proxy";
 const IMAGE_API = `${PROVIDER}-images`;
+const OPENCODE_GO_MODELS_URL =
+  "https://opencode.ai/inference/go/openai/v1/models";
+const OPENCODE_PREFIX = "oc/";
 // Billing stays with the proxy.
 const COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const GPT_CHAT = /^gpt-\d/;
 // Nano Banana requires the native generateContent endpoint on the same proxy.
 const GEMINI_IMAGE = "gemini-nano-banana-3";
+
+interface OpenCodeModelMeta {
+  id?: unknown;
+  type?: unknown;
+  modalities?: { input?: unknown };
+  limit?: { context?: unknown; output?: unknown };
+  capabilities?: {
+    reasoning?: { supported?: unknown; effort?: unknown };
+  };
+}
 
 // ============================================================================
 // Proxy Config & Model Catalog
@@ -43,7 +56,35 @@ async function loadProxy() {
   }
 }
 
-function buildCatalog(ids: string[]): ProviderModelConfig[] {
+function buildOpenCodeThinkingLevelMap(
+  effort: unknown,
+): ProviderModelConfig["thinkingLevelMap"] {
+  if (!Array.isArray(effort)) return undefined;
+  const supported = new Set(
+    effort.filter((e): e is string => typeof e === "string"),
+  );
+  if (!supported.size) return undefined;
+  return {
+    off: supported.has("none") ? "none" : null,
+    minimal: supported.has("minimal") ? "minimal" : null,
+    low: supported.has("low") ? "low" : null,
+    medium: supported.has("medium") ? "medium" : null,
+    high: supported.has("high") ? "high" : null,
+    xhigh: supported.has("xhigh") ? "xhigh" : null,
+    max: supported.has("max") ? "max" : null,
+  };
+}
+
+function positiveFinite(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? value
+    : fallback;
+}
+
+function buildCatalog(
+  ids: string[],
+  openCodeCatalog?: Map<string, OpenCodeModelMeta>,
+): ProviderModelConfig[] {
   const models: ProviderModelConfig[] = [];
   const unique = [...new Set(ids)].sort();
   const latestGptImage = unique
@@ -65,6 +106,32 @@ function buildCatalog(ids: string[]): ProviderModelConfig[] {
         cost: COST,
       });
       continue;
+    }
+
+    if (id.startsWith(OPENCODE_PREFIX)) {
+      const meta = openCodeCatalog?.get(id.slice(OPENCODE_PREFIX.length));
+      if (meta) {
+        if (meta.type !== "chat") continue;
+        const reasoning = Boolean(meta.capabilities?.reasoning?.supported);
+        const thinkingLevelMap = reasoning
+          ? buildOpenCodeThinkingLevelMap(meta.capabilities?.reasoning?.effort)
+          : undefined;
+        const rawInput = meta.modalities?.input;
+        const hasImage =
+          Array.isArray(rawInput) &&
+          rawInput.some((m) => typeof m === "string" && m.startsWith("image"));
+        models.push({
+          id,
+          name: id,
+          cost: COST,
+          reasoning,
+          ...(thinkingLevelMap && { thinkingLevelMap }),
+          input: hasImage ? ["text", "image"] : ["text"],
+          contextWindow: positiveFinite(meta.limit?.context, 500_000),
+          maxTokens: positiveFinite(meta.limit?.output, 65_536),
+        });
+        continue;
+      }
     }
 
     // CPA controls visibility; skip non-chat operations without an adapter.
@@ -93,6 +160,33 @@ function buildCatalog(ids: string[]): ProviderModelConfig[] {
   return models;
 }
 
+async function fetchOpenCodeCatalog(
+  signal?: AbortSignal,
+): Promise<Map<string, OpenCodeModelMeta> | undefined> {
+  signal?.throwIfAborted();
+  try {
+    const timeout = AbortSignal.timeout(5_000);
+    const res = await fetch(OPENCODE_GO_MODELS_URL, {
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      redirect: "error",
+    });
+    if (!res.ok) return undefined;
+    const body = (await res.json()) as { data?: unknown };
+    signal?.throwIfAborted();
+    if (!Array.isArray(body?.data)) return undefined;
+    const catalog = new Map<string, OpenCodeModelMeta>();
+    for (const item of body.data) {
+      if (isObject(item) && typeof item.id === "string" && item.id) {
+        catalog.set(item.id, item as OpenCodeModelMeta);
+      }
+    }
+    return catalog;
+  } catch {
+    signal?.throwIfAborted();
+    return undefined;
+  }
+}
+
 async function discover(
   baseUrl: string,
   credential?: Credential,
@@ -111,9 +205,11 @@ async function discover(
     if (!res.ok) return [];
     const { data } = (await res.json()) as { data: { id: string }[] };
     signal?.throwIfAborted();
-    return buildCatalog(
-      data.map((m) => m.id).filter((id) => typeof id === "string"),
-    );
+    const ids = data.map((m) => m.id).filter((id) => typeof id === "string");
+    const openCodeCatalog = ids.some((id) => id.startsWith(OPENCODE_PREFIX))
+      ? await fetchOpenCodeCatalog(signal)
+      : undefined;
+    return buildCatalog(ids, openCodeCatalog);
   } catch {
     signal?.throwIfAborted();
     return [];
