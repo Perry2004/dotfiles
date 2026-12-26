@@ -1,3 +1,7 @@
 - When opening browser tabs, use Vivaldi in a new window unless the tab is already open.
 - When logins are needed, use the Bitwarden extension in Vivaldi.
 - When delegating tasks, choose a model and reasoning effort based on task complexity and risk.
+- Before writing new code, take the first option that fits cleanly: existing codebase pattern, helper, or UI component → standard library or platform feature → already-installed dependency → mature, well-maintained package or UI library → minimal new code.
+- Leave changes uncommitted for review; do not commit, push, or open PRs unless asked.
+- When committing or creating PRs, follow the existing patterns in the codebase for commit messages, PR titles, and descriptions.
+- Don't add excessive test cases unless there are existing test patterns in the codebase or asked.
