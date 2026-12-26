@@ -5,3 +5,4 @@
 - Leave changes uncommitted for review; do not commit, push, or open PRs unless asked.
 - When committing or creating PRs, follow the existing patterns in the codebase for commit messages, PR titles, and descriptions.
 - Don't add excessive test cases unless there are existing test patterns in the codebase or asked.
+- Use `pnpm` over `npm` when possible.
