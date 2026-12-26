@@ -360,6 +360,9 @@
     "[Tokyo Night Storm]": {
       "editorGutter.modifiedBackground": "#66ccff",
     },
+    "[Tokyo Night Light]": {
+      "terminal.foreground": "#000000",
+    },
   },
   "[html]": {
     "editor.defaultFormatter": "esbenp.prettier-vscode",
