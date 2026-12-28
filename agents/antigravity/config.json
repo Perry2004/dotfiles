@@ -5,7 +5,7 @@
     "wireProtocol": "genai"
   },
   "models": {
-    "defaultModelId": "gemini-4-neon-high",
+    "defaultModelId": "gemini-4-neon-medium",
     "list": [
       {
         "displayName": "Gemini 4 Neon (Low)",
@@ -133,9 +133,9 @@
     }
   },
   "tiers": {
-    "flash": "gemini-helium-high",
+    "flash": "gemini-helium-medium",
     "flashLite": "gemini-3.5-flash-lite",
-    "pro": "gemini-4-neon-high"
+    "pro": "gemini-4-neon-medium"
   },
   "userSettings": {
     "autoExecutionPolicy": "CASCADE_COMMANDS_AUTO_EXECUTION_AUTO",
