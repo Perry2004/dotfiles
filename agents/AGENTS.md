@@ -6,3 +6,4 @@
 - Don't add excessive test cases unless there are existing test patterns in the codebase or asked.
 - Use `pnpm` over `npm` when possible. Use `uv` over `pip` when possible.
 - When writing code, ensure the codes are structured properly according to the best practices of the language and framework being used. Break long files into multiple smaller files if necessary, and group related files through subdirectories. Generally, a file should not exceed 500 lines of code. Different components should be decoupled and reusable. Several small files/directories are preferred over a single large file/folder, since the file/directory name itself is a form of documentation.
+- When generating or editing images, call the proxy endpoint with the key configured for the agent harness directly for Nano Banana or GPT Image models.
