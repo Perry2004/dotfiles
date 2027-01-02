@@ -278,8 +278,6 @@
   "remote.defaultExtensionsIfInstalledLocally": [
     "GitHub.vscode-pull-request-github",
     "stackbreak.comment-divider",
-    "eamodio.gitlens",
-    "hoovercj.vscode-power-mode",
     "Gruntfuggly.todo-tree",
     "adpyke.codesnap",
     "IuriiBarlukov.cursor-column-highlight",
@@ -372,8 +370,6 @@
   "terminal.integrated.initialHint": false,
   "ansible.lightspeed.enabled": false,
   "makefile.configureOnOpen": true,
-  "path-intellisense.autoSlashAfterDirectory": true,
-  "path-intellisense.autoTriggerNextSuggestion": true,
   "[ansible]": {
     "editor.defaultFormatter": "redhat.vscode-yaml",
   },
