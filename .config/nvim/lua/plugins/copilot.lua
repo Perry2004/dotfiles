@@ -1,13 +1,26 @@
+-- For Copilot's NES
 return {
-  "github/copilot.vim",
-  init = function()
-    vim.g.copilot_no_tab_map = true
-    vim.g.copilot_no_panel_maps = true
+  "folke/sidekick.nvim",
+  event = "VeryLazy",
+  opts = function()
+    LazyVim.cmp.actions.ai_nes = function()
+      local nes = require("sidekick.nes")
+      if nes.have() and (nes.jump() or nes.apply()) then
+        return true
+      end
+    end
+    Snacks.toggle({
+      name = "Sidekick NES",
+      get = function()
+        return require("sidekick.nes").enabled
+      end,
+      set = function(state)
+        require("sidekick.nes").enable(state)
+      end,
+    }):map("<leader>uN")
+    return { nes = { enabled = true } }
   end,
-
-  config = function()
-    vim.keymap.set("i", "<M-]>", "<Plug>(copilot-next)", { desc = "Copilot Next" })
-    vim.keymap.set("i", "<M-[>", "<Plug>(copilot-previous)", { desc = "Copilot Prev" })
-    vim.keymap.set("i", "<Tab>", 'copilot#Accept("<Tab>")', { expr = true, silent = true })
-  end,
+  keys = {
+    { "<tab>", LazyVim.cmp.map({ "ai_nes" }, "<tab>"), mode = "n", expr = true },
+  },
 }
