@@ -7,7 +7,7 @@ background-opacity = 1
 background-opacity-cells = true
 theme = light: TokyoNight Day, dark: TokyoNight Storm
 
-command = "/opt/homebrew/bin/tmux new-session -A -s main"
+command = /bin/sh -c 'if [ -n "$GHOSTTY_QUICK_TERMINAL" ]; then exec "${SHELL:-/bin/zsh}" -l; elif [ "$(/opt/homebrew/bin/tmux display-message -p -t "=main" "#{session_attached}" 2>/dev/null)" -gt 0 ] 2>/dev/null; then i=1; while /opt/homebrew/bin/tmux has-session -t "=main-$i" 2>/dev/null; do i=$((i+1)); done; exec /opt/homebrew/bin/tmux new-session -t main -s "main-$i" \; set-option destroy-unattached on \; new-window; else exec /opt/homebrew/bin/tmux new-session -A -s main; fi'
 
 bell-features = system, audio, no-attention, title, no-border
 
@@ -21,6 +21,7 @@ scrollback-limit = 50000
 
 confirm-close-surface = false
 quit-after-last-window-closed = false
+window-save-state = never
 
 clipboard-read = ask
 clipboard-write = allow
