@@ -5,9 +5,6 @@
   "editor.accessibilitySupport": "off",
   "editor.fontFamily": "Maple Mono NF CN, monospace",
   "vim.useSystemClipboard": true,
-  "extensions.experimental.affinity": {
-    "vscodevim.vim": 1,
-  },
   "window.autoDetectColorScheme": true,
   "vim.camelCaseMotion.enable": true,
   "vim.highlightedyank.enable": true,
@@ -276,7 +273,6 @@
   },
   "java.compile.nullAnalysis.mode": "automatic",
   "remote.defaultExtensionsIfInstalledLocally": [
-    "GitHub.vscode-pull-request-github",
     "stackbreak.comment-divider",
     "Gruntfuggly.todo-tree",
     "adpyke.codesnap",
@@ -289,7 +285,6 @@
   },
   "terminal.integrated.scrollback": 50000,
   "terminal.integrated.persistentSessionScrollback": 1000,
-  "git.blame.editorDecoration.enabled": false,
   "python.analysis.autoFormatStrings": true,
   "python.analysis.completeFunctionParens": true,
   "python.analysis.includeAliasesFromUserFiles": true,
@@ -304,13 +299,11 @@
     "editor.defaultFormatter": "esbenp.prettier-vscode",
   },
   "[python]": {
-    "diffEditor.ignoreTrimWhitespace": false,
     "editor.defaultFormatter": "charliermarsh.ruff",
   },
   "security.workspace.trust.untrustedFiles": "open",
   "python.analysis.typeCheckingMode": "standard",
   "python.analysis.typeEvaluation.deprecateTypingAliases": true,
-  "python.analysis.typeEvaluation.disableBytesTypePromotions": true,
   "python.analysis.typeEvaluation.enableReachabilityAnalysis": true,
   "python.analysis.typeEvaluation.strictDictionaryInference": true,
   "python.analysis.typeEvaluation.strictListInference": true,
@@ -400,7 +393,6 @@
   "files.trimTrailingWhitespace": true,
   "workbench.editor.useModal": "off",
   "editor.formatOnSave": true,
-  "githubPullRequests.createOnPublishBranch": "never",
   "vs-kubernetes": {
     "vs-kubernetes.crd-code-completion": "enabled",
   },
@@ -413,9 +405,7 @@
   "[github-actions-workflow]": {
     "editor.defaultFormatter": "redhat.vscode-yaml",
   },
-  "git.addAICoAuthor": "off",
   "go.toolsManagement.autoUpdate": true,
-  "githubPullRequests.allowFetch": true,
   "go.inlayHints.assignVariableTypes": true,
   "go.inlayHints.compositeLiteralFields": true,
   "go.inlayHints.compositeLiteralTypes": true,
@@ -467,7 +457,6 @@
   "[r]": {
     "editor.codeLens": false,
   },
-  "githubPullRequests.pullBranch": "never",
   "editor.tokenColorCustomizations": {
     "[Tokyo Night Light]": {
       "textMateRules": [

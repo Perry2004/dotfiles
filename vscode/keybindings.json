@@ -95,10 +95,8 @@
   {
     "key": "cmd+l",
     "command": "workbench.action.closeAuxiliaryBar",
-    // "when": "auxiliaryBarFocus"
     "when": "auxiliaryBarVisible",
   },
-  // wait until cline fixes the auxiliaryBarFocus reporting issue
   {
     "key": "cmd+l",
     "command": "workbench.action.focusAuxiliaryBar",
@@ -219,12 +217,7 @@
   {
     "key": "cmd+e",
     "command": "workbench.view.explorer",
-    "when": "!sideBarVisible",
-  },
-  {
-    "key": "cmd+e",
-    "command": "workbench.view.explorer",
-    "when": "sideBarVisible && activeViewlet != 'workbench.view.explorer'",
+    "when": "!sideBarVisible || activeViewlet != 'workbench.view.explorer'",
   },
   {
     "key": "cmd+e",
@@ -440,11 +433,6 @@
     "key": "escape",
     "command": "notebook.cell.quitEdit",
     "when": "inputFocus && notebookEditorFocused && vim.active && vim.mode == 'Normal' && !editorHasSelection && !editorHoverVisible",
-  },
-  {
-    "key": "escape",
-    "command": "hideSuggestWidget",
-    "when": "vim.active && vim.mode == 'Normal' && suggestWidgetVisible && textInputFocus",
   },
   {
     "key": "tab",

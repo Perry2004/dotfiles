@@ -62,9 +62,7 @@
 │   │   └── save-dotfiles.sh # Legacy copy/save script.
 │   └── setup-symlinks.sh # Link all managed dotfiles into their expected locations.
 └── vscode
-    ├── chatLanguageModels.json
     ├── keybindings.json # VSCode keybindings inspired by LazyVim.
-    ├── mcp.json
     └── settings.json
 ```
 ## Scripts

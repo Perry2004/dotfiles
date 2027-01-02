@@ -28,8 +28,6 @@ LINKS=(
   "ghostty-config|.config/ghostty/config"
   "vscode/settings.json|Library/Application Support/Code/User/settings.json"
   "vscode/keybindings.json|Library/Application Support/Code/User/keybindings.json"
-  "vscode/mcp.json|Library/Application Support/Code/User/mcp.json"
-  "vscode/chatLanguageModels.json|Library/Application Support/Code/User/chatLanguageModels.json"
   "k9s/config.yaml|Library/Application Support/k9s/config.yaml"
   "k9s/skins/skin.yaml|Library/Application Support/k9s/skins/skin.yaml"
   "agents/harness-sync.py|.local/bin/harness-sync"
