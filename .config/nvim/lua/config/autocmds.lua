@@ -35,6 +35,39 @@ vim.api.nvim_create_autocmd("FocusLost", {
   end,
 })
 
+-- Auto-open Neo-tree on startup unless opening a single file (e.g. `nvim temp.txt`)
+local function auto_open_neotree()
+  local uis = vim.api.nvim_list_uis()
+  if #uis == 0 or (uis[1].stdout_tty and not uis[1].stdin_tty) then
+    return
+  end
+  local argc = vim.fn.argc()
+  if argc == 1 then
+    local stats = vim.uv.fs_stat(vim.fn.argv(0))
+    if not (stats and stats.type == "directory") then
+      return
+    end
+  end
+  vim.schedule(function()
+    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      if vim.bo[vim.api.nvim_win_get_buf(win)].filetype == "neo-tree" then
+        return
+      end
+    end
+    require("neo-tree.command").execute({ action = "show", dir = LazyVim.root() })
+  end)
+end
+
+if vim.v.vim_did_enter == 1 then
+  auto_open_neotree()
+else
+  vim.api.nvim_create_autocmd("VimEnter", {
+    desc = "Auto-open Neo-tree unless opening a single file",
+    once = true,
+    callback = auto_open_neotree,
+  })
+end
+
 -- Open Home dashboard in place of the empty [No Name] buffer after closing the last file
 vim.api.nvim_create_autocmd("BufDelete", {
   desc = "Show dashboard when last real buffer is closed",
