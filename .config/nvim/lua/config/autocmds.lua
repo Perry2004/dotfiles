@@ -34,3 +34,62 @@ vim.api.nvim_create_autocmd("FocusLost", {
     end
   end,
 })
+
+-- Open Home dashboard in place of the empty [No Name] buffer after closing the last file
+vim.api.nvim_create_autocmd("BufDelete", {
+  desc = "Show dashboard when last real buffer is closed",
+  callback = function(ev)
+    vim.schedule(function()
+      if vim.v.exiting ~= vim.NIL then
+        return
+      end
+      for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+        if buf ~= ev.buf and vim.api.nvim_buf_is_valid(buf) then
+          if vim.bo[buf].filetype == "snacks_dashboard" then
+            return
+          end
+          if vim.bo[buf].buflisted and (vim.api.nvim_buf_get_name(buf) ~= "" or vim.bo[buf].modified) then
+            return
+          end
+        end
+      end
+
+      for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+        if vim.api.nvim_win_get_config(win).relative == "" then
+          local buf = vim.api.nvim_win_get_buf(win)
+          local bo = vim.bo[buf]
+          local lines = vim.api.nvim_buf_get_lines(buf, 0, 2, false)
+          if
+            bo.buftype == ""
+            and vim.api.nvim_buf_get_name(buf) == ""
+            and not bo.modified
+            and #lines <= 1
+            and (lines[1] or "") == ""
+          then
+            local dashboard = Snacks.dashboard
+            local saved_wo = {}
+            for k in pairs(Snacks.config.styles.dashboard.wo) do
+              saved_wo[k] = vim.wo[win][k]
+            end
+            local dash = dashboard.open({ win = win })
+            vim.api.nvim_create_autocmd("BufWinLeave", {
+              buffer = dash.buf,
+              once = true,
+              callback = function()
+                vim.schedule(function()
+                  if vim.api.nvim_win_is_valid(win) then
+                    Snacks.util.wo(win, saved_wo)
+                  end
+                end)
+              end,
+            })
+            if vim.api.nvim_buf_is_valid(buf) and buf ~= dash.buf then
+              pcall(vim.api.nvim_buf_delete, buf, { force = true })
+            end
+            return
+          end
+        end
+      end
+    end)
+  end,
+})
