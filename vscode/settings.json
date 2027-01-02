@@ -1,5 +1,4 @@
 {
-  "github.copilot.nextEditSuggestions.enabled": true,
   "workbench.preferredLightColorTheme": "Tokyo Night Light",
   "icontheme.darkIconTheme": "catppuccin-mocha",
   "icontheme.lightIconTheme": "catppuccin-latte",
@@ -277,8 +276,6 @@
   },
   "java.compile.nullAnalysis.mode": "automatic",
   "remote.defaultExtensionsIfInstalledLocally": [
-    "GitHub.copilot",
-    "GitHub.copilot-chat",
     "GitHub.vscode-pull-request-github",
     "stackbreak.comment-divider",
     "eamodio.gitlens",
@@ -353,7 +350,6 @@
     "editor.defaultFormatter": "yzhang.markdown-all-in-one",
   },
   "workbench.preferredDarkColorTheme": "Tokyo Night Storm",
-  "chat.mcp.gallery.enabled": true,
   "window.zoomLevel": 1,
   "git.confirmSync": false,
   "workbench.colorCustomizations": {
@@ -366,7 +362,6 @@
   },
   "workbench.activityBar.location": "top",
   "workbench.editorAssociations": {
-    "*.copilotmd": "vscode.markdown.preview.editor",
     "file:/**/*.parquet": "jupyter-data-wrangler",
   },
   "[javascript]": {
@@ -423,7 +418,6 @@
     "editor.defaultFormatter": "redhat.vscode-yaml",
   },
   "git.addAICoAuthor": "off",
-  "workbench.openInAgents.enabled": false,
   "go.toolsManagement.autoUpdate": true,
   "githubPullRequests.allowFetch": true,
   "go.inlayHints.assignVariableTypes": true,
@@ -458,13 +452,6 @@
   ],
   "workbench.productIconTheme": "feather-vscode",
   "testing.coverageToolbarEnabled": true,
-  "github.copilot.enable": {
-    "*": true,
-    "plaintext": true,
-    "markdown": true,
-    "scminput": true,
-    "shellscript": true,
-  },
   "diffEditor.ignoreTrimWhitespace": false,
   "yaml.disableSchemaDetection": [
     "**/.github/workflows/*.yml",
@@ -477,7 +464,6 @@
   "[dynamic csv]": {
     "editor.inlayHints.maximumLength": 0,
   },
-  "chat.titleBar.openInAgentsWindow.enabled": false,
   "comments.openView": "never",
   "workbench.experimental.modernUI": false,
   "jupyter.widgetScriptSources": ["jsdelivr.com", "unpkg.com"],
@@ -498,13 +484,8 @@
       ],
     },
   },
-  "chat.agentSessions.showExternal": "last30Days",
-  "chat.requestQueuing.defaultAction": "queue",
-  "workbench.iconTheme": "catppuccin-latte",
-  "chat.persistentProgressVerbosity": "compact",
-  "chat.agent.sandbox.network.allowLocalNetwork": true,
-  "chat.viewProgressBadge.enabled": true,
+  "workbench.iconTheme": "catppuccin-mocha",
   "window.commandCenter": false,
   "workbench.secondarySideBar.defaultVisibility": "hidden",
-  "chat.viewSessions.orientation": "stacked",
+  "chat.disableAIFeatures": true,
 }
