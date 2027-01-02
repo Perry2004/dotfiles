@@ -11,7 +11,16 @@ end
 return {
   -- Jupytext handles BufReadCmd itself, bypassing LazyFile on notebook startup.
   { "neovim/nvim-lspconfig", ft = "python" },
-  { "GCBallesteros/jupytext.nvim", event = "BufReadCmd *.ipynb", opts = {} },
+  {
+    "GCBallesteros/jupytext.nvim",
+    event = "BufReadCmd *.ipynb",
+    opts = {
+      custom_language_formatting = {
+        R = { extension = "R", style = "hydrogen", force_ft = "r" },
+        r = { extension = "R", style = "hydrogen", force_ft = "r" },
+      },
+    },
+  },
   {
     "benlubas/molten-nvim",
     lazy = false,
